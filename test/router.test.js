@@ -3,20 +3,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Router, mountRouters } from "../src/Utils/slackRouter.js";
-import { adminOnly } from "../src/Middlewares/admin.middleware.js";
+import { teamManagerOnly } from "../src/Middlewares/permission.middleware.js";
 import ourPulseRouter from "../src/Modules/OurPulse/ourpulse.route.js";
 import teamRouter from "../src/Modules/Teams/team.route.js";
 import standupRouter from "../src/Modules/Standup/standup.route.js";
 import reminderRouter from "../src/Modules/Reminders/reminder.route.js";
 import reportRouter from "../src/Modules/Reports/report.route.js";
+import settingsRouter from "../src/Modules/Settings/settings.route.js";
 
-const ALL_ROUTERS = [ourPulseRouter, teamRouter, standupRouter, reminderRouter, reportRouter];
+const ALL_ROUTERS = [ourPulseRouter, teamRouter, standupRouter, reminderRouter, reportRouter, settingsRouter];
 
 function fakeApp() {
-  const app = { commands: {}, views: {}, actions: {} };
+  const app = { commands: {}, views: {}, actions: {}, events: {} };
   app.command = (name, fn) => { app.commands[name] = fn; };
   app.view = (id, fn) => { app.views[id] = fn; };
   app.action = (id, fn) => { app.actions[id] = fn; };
+  app.event = (type, fn) => { app.events[type] = fn; };
   return app;
 }
 
@@ -56,12 +58,28 @@ const adminClient = (isAdmin) => ({
   },
 });
 
-test("the real routers mount without conflicts: one /ourpulse command, 2 forms, 1 button", () => {
+test("the real routers mount without conflicts: one /ourpulse command, 6 forms, 7 buttons, 1 event", () => {
   const app = fakeApp();
   mountRouters(app, "/ourpulse", ALL_ROUTERS);
   assert.deepEqual(Object.keys(app.commands), ["/ourpulse"]);
-  assert.deepEqual(Object.keys(app.views).sort(), ["ourpulse_pick_team", "ourpulse_standup"]);
-  assert.deepEqual(Object.keys(app.actions), ["ourpulse_open_standup"]);
+  assert.deepEqual(Object.keys(app.views).sort(), [
+    "ourpulse_create_submit",
+    "ourpulse_members_submit",
+    "ourpulse_pick_team",
+    "ourpulse_questions_submit",
+    "ourpulse_settings_submit",
+    "ourpulse_standup",
+  ]);
+  assert.deepEqual(Object.keys(app.actions).sort(), [
+    "ourpulse_home_join",
+    "ourpulse_open_standup",
+    "ourpulse_team_create",
+    "ourpulse_team_delete",
+    "ourpulse_team_members",
+    "ourpulse_team_questions",
+    "ourpulse_team_settings",
+  ]);
+  assert.deepEqual(Object.keys(app.events), ["app_home_opened"]);
 });
 
 test("empty or blank text goes to the \"\" route, and ack comes first", async () => {
@@ -102,34 +120,42 @@ test("a failing controller is logged and the user gets a friendly message", asyn
   assert.match(replies[0], /Something went wrong/);
 });
 
-test("registering the same subcommand, view or action twice is an error", () => {
+test("registering the same subcommand, view, action or event twice is an error", () => {
   const a = Router().command("x", async () => {});
   const b = Router().command("x", async () => {});
   assert.throws(() => mountRouters(fakeApp(), "/ourpulse", [a, b]), /registered twice/);
   const c = Router().view("v", async () => {});
   const d = Router().view("v", async () => {});
   assert.throws(() => mountRouters(fakeApp(), "/ourpulse", [c, d]), /registered twice/);
+  const e = Router().event("app_home_opened", async () => {});
+  const f = Router().event("app_home_opened", async () => {});
+  assert.throws(() => mountRouters(fakeApp(), "/ourpulse", [e, f]), /registered twice/);
 });
 
-test("middleware: adminOnly stops non-admins before the controller, lets admins through", async () => {
+test("middleware chain: a middleware can stop the request, or call next() to reach the controller", async () => {
   const calls = [];
-  const router = Router().command("secret", adminOnly, async () => { calls.push("controller"); });
+  const onlyAllowed = async ({ args, respond }, next) => {
+    if (args[0] !== "please") return respond("🔒 Not allowed");
+    await next();
+  };
+  const router = Router().command("secret", onlyAllowed, async () => { calls.push("controller"); });
   const app = fakeApp();
   mountRouters(app, "/ourpulse", [router]);
 
-  const blocked = await type(app, "secret", { client: adminClient(false) });
+  const blocked = await type(app, "secret");
   assert.deepEqual(calls, []);
-  assert.match(blocked.replies[0], /admins only/);
+  assert.match(blocked.replies[0], /Not allowed/);
 
-  const allowed = await type(app, "secret", { client: adminClient(true) });
+  const allowed = await type(app, "secret please");
   assert.deepEqual(calls, ["controller"]);
   assert.deepEqual(allowed.replies, []);
 });
 
-test("link, remind and report are protected by adminOnly in the real routes", () => {
-  assert.equal(teamRouter.routes.commands.get("link")[0], adminOnly);
-  assert.equal(reminderRouter.routes.commands.get("remind")[0], adminOnly);
-  assert.equal(reportRouter.routes.commands.get("report")[0], adminOnly);
+test("link, remind and report are protected by teamManagerOnly in the real routes", () => {
+  // teamManagerOnly نفسه بيتختبر في settings.flow.test.js (محتاج database عشان يلاقي التيم)
+  assert.equal(teamRouter.routes.commands.get("link")[0], teamManagerOnly);
+  assert.equal(reminderRouter.routes.commands.get("remind")[0], teamManagerOnly);
+  assert.equal(reportRouter.routes.commands.get("report")[0], teamManagerOnly);
   assert.equal(teamRouter.routes.commands.get("teams").length, 1); // من غير middleware
 });
 

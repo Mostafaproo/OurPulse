@@ -18,14 +18,15 @@ export const showTeams = async ({ respond }) => {
     const members = team.members.length > 0
       ? team.members.map((id) => `<@${id}>`).join(" ")
       : "_no members yet_";
-    return `*${escapeMrkdwn(team.name)}* (${cmd(team.key)}) · ${channel}\n${schedule}\n${report}\n${members}`;
+    const leads = (team.leads ?? []).length > 0 ? `\n👑 Leads: ${team.leads.map((id) => `<@${id}>`).join(" ")}` : "";
+    return `*${escapeMrkdwn(team.name)}* (${cmd(team.key)}) · ${channel}\n${schedule}\n${report}\n${members}${leads}`;
   });
   await respond(lines.join("\n\n"));
 };
 
 /**
  * /ourpulse link <team>: يربط الـ channel اللي الأمر اتكتب فيها بتيم.
- * للأدمن بس: adminOnly قبله في team.route.js
+ * للأدمن والـ lead بتاع التيم: teamManagerOnly قبله في team.route.js
  */
 export const linkTeamChannel = async ({ command, args, client, respond }) => {
   const team = args[0] ? await findTeamByKey(args[0]) : null;
@@ -36,22 +37,32 @@ export const linkTeamChannel = async ({ command, args, client, respond }) => {
     return respond(`Add the team name after the command:\n${options}`);
   }
 
-  // نجرّب نكتب في الـ channel الأول: لو البوت مش فيها نعرف دلوقتي، مش بكرة الصبح
-  try {
-    await client.chat.postMessage({
-      channel: command.channel_id,
-      text: `✅ This channel is now the standup channel for the *${escapeMrkdwn(team.name)}* team.\nAnyone in the team can type ${cmd("/ourpulse")} to write their standup.`,
-    });
-  } catch (err) {
-    const code = slackErrorCode(err);
-    if (code === "not_in_channel" || code === "channel_not_found") {
-      // channel_not_found بتيجي كمان لو الـ channel private والبوت مش فيها (مش شايفها أصلاً)
-      return respond(
-        `I can't post here (${code}).\n• If this is a channel: add the bot first with ${cmd("/invite @OurPulse")} and try again\n• If this is a direct message: run the command inside a channel`,
-      );
-    }
-    throw err;
+  const problem = await announceChannel(client, command.channel_id, team.name);
+  if (problem) {
+    return respond(
+      `I can't post here (${problem}).\n• If this is a channel: add the bot first with ${cmd("/invite @OurPulse")} and try again\n• If this is a direct message: run the command inside a channel`,
+    );
   }
-
   await linkChannel(team._id, command.channel_id);
 };
+
+/**
+ * بيكتب في الـ channel إنها بقت بتاعة التيم. ده كمان **اختبار** إن البوت يقدر يكتب فيها:
+ * لو مش عضو فيها نعرف دلوقتي (قبل ما نحفظ)، مش بكرة الصبح.
+ * بيرجّع null لو تمام، أو كود المشكلة (not_in_channel أو channel_not_found).
+ * بيستخدمه /ourpulse link، وفورم الإعدادات، وفورم التيم الجديد (الخطوة 5)
+ */
+export async function announceChannel(client, channelId, teamName) {
+  try {
+    await client.chat.postMessage({
+      channel: channelId,
+      text: `✅ This channel is now the standup channel for the *${escapeMrkdwn(teamName)}* team.\nAnyone in the team can type ${cmd("/ourpulse")} to write their standup.`,
+    });
+    return null;
+  } catch (err) {
+    const code = slackErrorCode(err);
+    // channel_not_found بتيجي كمان لو الـ channel private والبوت مش فيها (مش شايفها أصلاً)
+    if (code === "not_in_channel" || code === "channel_not_found") return code;
+    throw err;
+  }
+}

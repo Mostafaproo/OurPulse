@@ -1,5 +1,5 @@
 // يعمل التيمات الافتراضية (Testing و Frontend و Backend) لو مش موجودة،
-// ويحط الإعدادات الافتراضية (مواعيد التذكير والملخص) للتيمات القديمة اللي ملهاش.
+// ويحط الإعدادات الافتراضية (مواعيد التذكير والملخص، و leads فاضية) للتيمات القديمة اللي ملهاش.
 // آمن تشغّله أكتر من مرة: مبيمسحش ومبيغيّرش أي حاجة موجودة
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import { DEFAULT_TEAMS } from "../src/config/defaults.js";
@@ -13,6 +13,7 @@ try {
   const backfilled = await backfillTeamSettings();
   if (backfilled.schedule > 0) console.log(`Added the default reminder schedule to ${backfilled.schedule} old team(s)`);
   if (backfilled.report > 0) console.log(`Added the default daily report settings to ${backfilled.report} old team(s)`);
+  if (backfilled.leads > 0) console.log(`Added an empty leads list to ${backfilled.leads} old team(s)`);
 
   for (const team of await listTeams()) {
     const { schedule, report } = team;

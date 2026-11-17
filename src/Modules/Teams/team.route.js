@@ -1,10 +1,10 @@
 import { Router } from "../../Utils/slackRouter.js";
-import { adminOnly } from "../../Middlewares/admin.middleware.js";
+import { teamManagerOnly } from "../../Middlewares/permission.middleware.js";
 import { showTeams, linkTeamChannel } from "./team.controller.js";
 
 const router = Router();
 
 router.command("teams", showTeams); //                 /ourpulse teams
-router.command("link", adminOnly, linkTeamChannel); // /ourpulse link <team>  (للأدمن)
+router.command("link", teamManagerOnly, linkTeamChannel); // /ourpulse link <team>  (للأدمن والـ lead)
 
 export default router;

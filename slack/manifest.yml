@@ -1,5 +1,5 @@
 # إعدادات الـ Slack App كلها. بتتلصق في api.slack.com/apps → Create New App → From a manifest
-# وأي تعديل بعد كده: صفحة App Manifest (ولو الـ scopes اتغيرت لازم Reinstall)
+# وأي تعديل بعد كده: صفحة App Manifest (ولو الـ scopes أو الـ events اتغيرت ممكن يطلب Reinstall)
 display_information:
   name: OurPulse
   description: Daily standup for the Our Education team
@@ -8,12 +8,13 @@ features:
     display_name: OurPulse
     always_online: true
   app_home:
+    home_tab_enabled: true # الخطوة 5: صفحة الإعدادات
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   slash_commands:
     - command: /ourpulse
       description: Daily standup
-      usage_hint: "[help | whoami]"
+      usage_hint: "[help | join | teams | settings]"
       should_escape: false
 oauth_config:
   scopes:
@@ -23,6 +24,9 @@ oauth_config:
       - im:write
       - users:read
 settings:
+  event_subscriptions:
+    bot_events:
+      - app_home_opened # الخطوة 5: حد فتح صفحة البوت
   interactivity:
     is_enabled: true
   socket_mode_enabled: true

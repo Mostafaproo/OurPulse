@@ -158,7 +158,7 @@ async function refreshReport({ client, team, report }) {
 }
 
 // ---------------------------------------------------------------------------
-// 3) /ourpulse report <team>: ينشر ملخص النهارده دلوقتي، أو يحدّثه (adminOnly قبله في report.route.js)
+// 3) /ourpulse report <team>: ينشر ملخص النهارده دلوقتي، أو يحدّثه (teamManagerOnly قبله في report.route.js)
 // ---------------------------------------------------------------------------
 
 export const reportNow = async ({ args, client, respond, logger }) => {

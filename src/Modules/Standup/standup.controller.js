@@ -10,6 +10,7 @@ import {
 } from "./standup.views.js";
 import { publishStandup } from "../Reports/report.controller.js";
 import { closeReminders } from "../Reminders/reminder.controller.js";
+import { publishHome } from "../Settings/settings.controller.js";
 import { notifyUser } from "../../Utils/slackUsers.js";
 import { cmd } from "../../Utils/slackText.js";
 
@@ -114,4 +115,7 @@ export const onStandupSubmit = async ({ ack, body, view, client, logger }) => {
   if (outcome.confirm && closed === 0 && firstTimeToday) {
     await notifyUser(client, userId, outcome.confirm);
   }
+
+  // صفحة Home بتاعته تتحدّث: "⏳ Not posted yet" ← "✅ Posted today" (الخطوة 5)
+  await publishHome(client, userId).catch((err) => logger.warn(`Could not refresh the Home tab: ${err.message}`));
 };

@@ -66,6 +66,8 @@ const teamSchema = new mongoose.Schema(
     },
     // Slack user IDs (U0...). الشخص ممكن يبقى في أكتر من تيم
     members: { type: [String], default: [] },
+    // الـ leads: يقدروا يعدّلوا التيم ده بس (الخطوة 5). مش لازم يبقوا من الأعضاء
+    leads: { type: [String], default: [] },
     // default: () => ({}) = subdocument فاضي، و Mongoose بيملاه بالـ defaults اللي فوق
     schedule: { type: scheduleSchema, default: () => ({}) },
     report: { type: reportSchema, default: () => ({}) },

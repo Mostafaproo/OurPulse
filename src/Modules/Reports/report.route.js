@@ -1,9 +1,9 @@
 import { Router } from "../../Utils/slackRouter.js";
-import { adminOnly } from "../../Middlewares/admin.middleware.js";
+import { teamManagerOnly } from "../../Middlewares/permission.middleware.js";
 import { reportNow } from "./report.controller.js";
 
 const router = Router();
 
-router.command("report", adminOnly, reportNow); // /ourpulse report <team>  (للأدمن)
+router.command("report", teamManagerOnly, reportNow); // /ourpulse report <team>  (للأدمن والـ lead)
 
 export default router;

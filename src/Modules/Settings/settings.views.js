@@ -1,0 +1,461 @@
+// صفحة البوت (تاب Home) وفورمز الإعدادات (Block Kit)، وقراية اللي اتكتب فيها.
+// functions عادية: data داخلة ← object طالع، من غير Slack ولا database
+import { plain, mrkdwn, cmd, escapeMrkdwn } from "../../Utils/slackText.js";
+import { WEEKDAY_NAMES } from "../../Utils/day.js";
+import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js";
+import { reportOf, describeReport } from "../Reports/report.schedule.js";
+import { OPEN_STANDUP_ACTION } from "../Reminders/reminder.views.js";
+
+// action_id بتاع كل زرار في صفحة Home
+export const ACTIONS = Object.freeze({
+  join: "ourpulse_home_join",
+  create: "ourpulse_team_create",
+  settings: "ourpulse_team_settings",
+  questions: "ourpulse_team_questions",
+  members: "ourpulse_team_members",
+  remove: "ourpulse_team_delete",
+});
+
+// callback_id بتاع كل فورم
+export const VIEWS = Object.freeze({
+  settings: "ourpulse_settings_submit",
+  questions: "ourpulse_questions_submit",
+  members: "ourpulse_members_submit",
+  create: "ourpulse_create_submit",
+});
+
+export const MAX_QUESTIONS = 10; // نفس الحد اللي في team.model.js
+const FOLLOW_UP_CHOICES = [0, 15, 30, 60, 90, 120];
+const MODE_LABELS = {
+  summary: "Collect them, then post everything at report time",
+  async: "Post each standup as soon as it's written",
+};
+const STYLE_LABELS = {
+  thread: "Standups in a thread under the report",
+  byPerson: "Grouped by person",
+  byQuestion: "Grouped by question",
+};
+
+const option = (text, value) => ({ text: plain(text), value: String(value) });
+const button = (actionId, text, extra = {}) => ({ type: "button", action_id: actionId, text: plain(text), ...extra });
+
+// كل الخانات في الفورمز ليها action_id واحد ("value")، و block_id مختلف لكل خانة
+const input = (blockId, label, element, extra = {}) => ({
+  type: "input",
+  block_id: blockId,
+  label: plain(label),
+  element: { action_id: "value", ...element },
+  ...extra,
+});
+
+/** القيمة اللي اتكتبت أو اتختارت في خانة (أو {} لو الخانة مش في الفورم) */
+const valueOf = (view, blockId) => view.state.values[blockId]?.value ?? {};
+
+// ---------------------------------------------------------------------------
+// 1) صفحة Home
+// ---------------------------------------------------------------------------
+
+/**
+ * myTeams = التيمات اللي الشخص فيها، wroteTeamIds = Set بالتيمات اللي كتب طابورها النهارده،
+ * manageable = التيمات اللي يقدر يعدّلها، isAdmin = أدمن الـ workspace، canJoin = فيه تيمات هو مش فيها
+ */
+export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin }) {
+  const blocks = [
+    { type: "header", text: plain("👋 Welcome to OurPulse") },
+    { type: "section", text: mrkdwn(`Your daily standup, right inside Slack. Type ${cmd("/ourpulse")} anywhere, or use the buttons below.`) },
+    { type: "divider" },
+    { type: "header", text: plain("Your teams") },
+  ];
+
+  if (myTeams.length === 0) {
+    blocks.push({ type: "section", text: mrkdwn("You're not in a team yet.") });
+  }
+  for (const team of myTeams) {
+    const posted = wroteTeamIds.has(String(team._id));
+    blocks.push({
+      type: "section",
+      text: mrkdwn(`*${escapeMrkdwn(team.name)}* · ${posted ? "✅ Posted today" : "⏳ Not posted yet today"}`),
+      // نفس زرار رسالة التذكير (الخطوة 3): بيفتح فورم الطابور للتيم ده
+      accessory: button(OPEN_STANDUP_ACTION, posted ? "✏️ Edit standup" : "✍️ Write standup", {
+        value: String(team._id),
+        ...(!posted && { style: "primary" }),
+      }),
+    });
+  }
+  if (canJoin) {
+    blocks.push({ type: "actions", elements: [button(ACTIONS.join, "➕ Join a team")] });
+  }
+
+  if (isAdmin || manageable.length > 0) {
+    blocks.push(
+      { type: "divider" },
+      { type: "header", text: plain("Manage teams") },
+      {
+        type: "context",
+        elements: [mrkdwn(isAdmin ? "You're a workspace admin, so you can manage every team." : "You're a lead of these teams.")],
+      },
+    );
+    for (const team of manageable) blocks.push(...teamCard(team, { isAdmin }));
+    if (isAdmin) {
+      blocks.push({ type: "actions", elements: [button(ACTIONS.create, "➕ New team", { style: "primary" })] });
+    }
+  }
+
+  return { type: "home", blocks };
+}
+
+/** كارت تيم في "Manage teams": ملخص الإعدادات + زراير */
+function teamCard(team, { isAdmin }) {
+  const id = String(team._id);
+  const channel = team.channelId ? `<#${team.channelId}>` : "_no channel_";
+  const leads = (team.leads ?? []).length > 0 ? team.leads.map((userId) => `<@${userId}>`).join(" ") : "_none_";
+  const summary = [
+    `*${escapeMrkdwn(team.name)}* (${cmd(team.key)}) · ${channel}`,
+    `⏰ ${describeSchedule(scheduleOf(team))}`,
+    `📋 ${describeReport(reportOf(team))}`,
+    `👥 ${team.members.length} member(s) · 👑 Leads: ${leads}`,
+    `❓ ${team.questions.length} question(s)`,
+  ].join("\n");
+
+  const elements = [
+    button(ACTIONS.settings, "⚙️ Settings", { value: id }),
+    button(ACTIONS.questions, "❓ Questions", { value: id }),
+    button(ACTIONS.members, "👥 Members", { value: id }),
+  ];
+  if (isAdmin) {
+    elements.push(
+      button(ACTIONS.remove, "🗑️ Delete", {
+        value: id,
+        style: "danger",
+        // confirm = Slack نفسه بيسأل "متأكد؟" قبل ما يبعتلنا الضغطة
+        confirm: {
+          title: plain(`Delete ${team.name}?`),
+          text: mrkdwn(`This deletes the *${escapeMrkdwn(team.name)}* team with all its standups, reminders and reports. It can't be undone.`),
+          confirm: plain("Delete"),
+          deny: plain("Cancel"),
+          style: "danger",
+        },
+      }),
+    );
+  }
+
+  // 2 blocks بس للتيم (من غير divider): صفحة Home حدها 100 block، فكده تستحمل حوالي 30 تيم
+  return [{ type: "section", text: mrkdwn(summary) }, { type: "actions", elements }];
+}
+
+/** فورم صغير فيه رسالة بس (مثلاً: "مش مسموحلك") */
+export function buildNoticeModal(text) {
+  return {
+    type: "modal",
+    title: plain("OurPulse"),
+    close: plain("OK"),
+    blocks: [{ type: "section", text: mrkdwn(text) }],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 2) إعدادات التيم: الاسم، والـ channel، وأيام الشغل، والتذكير، والملخص
+// ---------------------------------------------------------------------------
+
+export function buildTeamSettingsModal(team) {
+  const schedule = scheduleOf(team);
+  const report = reportOf(team);
+
+  const dayOptions = WEEKDAY_NAMES.map((name, day) => option(name, day));
+  const selectedDays = dayOptions.filter((o) => schedule.days.includes(Number(o.value)));
+
+  const followUpChoices = FOLLOW_UP_CHOICES.includes(schedule.followUpAfterMinutes)
+    ? FOLLOW_UP_CHOICES
+    : [...FOLLOW_UP_CHOICES, schedule.followUpAfterMinutes].sort((a, b) => a - b);
+  const followUpOptions = followUpChoices.map((m) => option(m === 0 ? "No follow-up" : `${m} minutes later`, m));
+
+  const remindersOn = option("Send reminders", "on");
+  const reportOn = option("Post a daily report", "on");
+  const modeOptions = Object.entries(MODE_LABELS).map(([value, text]) => option(text, value));
+  const styleOptions = Object.entries(STYLE_LABELS).map(([value, text]) => option(text, value));
+
+  return {
+    type: "modal",
+    callback_id: VIEWS.settings,
+    private_metadata: JSON.stringify({ teamId: String(team._id) }),
+    title: plain("Team settings"),
+    submit: plain("Save"),
+    close: plain("Cancel"),
+    blocks: [
+      { type: "context", elements: [mrkdwn(`${cmd(team.key)} · times are in ${team.timezone}`)] },
+      input("name", "Team name", { type: "plain_text_input", initial_value: team.name, max_length: 50 }),
+      input(
+        "channel",
+        "Standup channel",
+        {
+          type: "conversations_select",
+          filter: { include: ["public", "private"], exclude_bot_users: true },
+          ...(team.channelId && { initial_conversation: team.channelId }),
+        },
+        { optional: true, hint: plain("Add @OurPulse to the channel first (/invite @OurPulse)") },
+      ),
+      input(
+        "days",
+        "Work days",
+        { type: "checkboxes", options: dayOptions, ...(selectedDays.length > 0 && { initial_options: selectedDays }) },
+        { optional: true, hint: plain("Reminders and the daily report only happen on these days") },
+      ),
+
+      { type: "header", text: plain("⏰ Reminders") },
+      input(
+        "reminders_on",
+        "Reminders",
+        { type: "checkboxes", options: [remindersOn], ...(schedule.enabled && { initial_options: [remindersOn] }) },
+        { optional: true },
+      ),
+      input("reminder_time", "First reminder at", { type: "timepicker", initial_time: schedule.time }),
+      input("follow_up", "Second reminder", {
+        type: "static_select",
+        options: followUpOptions,
+        initial_option: followUpOptions.find((o) => Number(o.value) === schedule.followUpAfterMinutes),
+      }),
+
+      { type: "header", text: plain("📋 Daily report") },
+      input(
+        "report_on",
+        "Report",
+        { type: "checkboxes", options: [reportOn], ...(report.enabled && { initial_options: [reportOn] }) },
+        { optional: true },
+      ),
+      input("report_mode", "When are standups posted?", {
+        type: "radio_buttons",
+        options: modeOptions,
+        initial_option: modeOptions.find((o) => o.value === report.mode),
+      }),
+      input("report_time", "Report at", { type: "timepicker", initial_time: report.time }),
+      input("report_style", "Report style", {
+        type: "radio_buttons",
+        options: styleOptions,
+        initial_option: styleOptions.find((o) => o.value === report.style),
+      }),
+    ],
+  };
+}
+
+/**
+ * يقرا فورم الإعدادات. بيرجّع:
+ * - fields: جاهزة لـ $set (بأسماء بالنقطة زي "schedule.time" عشان تعدّل جوه الـ subdocument)
+ * - channelId: الـ channel اللي اتختارت (أو null)
+ * - errors: { block_id: "رسالة" }
+ */
+export function readTeamSettings(view) {
+  const name = (valueOf(view, "name").value ?? "").trim();
+  const days = (valueOf(view, "days").selected_options ?? []).map((o) => Number(o.value)).sort((a, b) => a - b);
+  const remindersEnabled = (valueOf(view, "reminders_on").selected_options ?? []).length > 0;
+  const reportEnabled = (valueOf(view, "report_on").selected_options ?? []).length > 0;
+
+  const errors = {};
+  if (!name) errors.name = "The team needs a name";
+  if ((remindersEnabled || reportEnabled) && days.length === 0) {
+    errors.days = "Pick at least one work day, or turn reminders and the report off";
+  }
+
+  return {
+    errors,
+    channelId: valueOf(view, "channel").selected_conversation ?? null,
+    fields: {
+      name,
+      "schedule.enabled": remindersEnabled,
+      "schedule.days": days,
+      "schedule.time": valueOf(view, "reminder_time").selected_time,
+      "schedule.followUpAfterMinutes": Number(valueOf(view, "follow_up").selected_option?.value ?? 0),
+      "report.enabled": reportEnabled,
+      "report.mode": valueOf(view, "report_mode").selected_option?.value,
+      "report.time": valueOf(view, "report_time").selected_time,
+      "report.style": valueOf(view, "report_style").selected_option?.value,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3) الأسئلة
+// ---------------------------------------------------------------------------
+
+const QUESTION_FLAGS = [
+  option("Optional (can be left empty)", "optional"),
+  option("Important (shown with ⚠️ in the report)", "highlight"),
+];
+
+/**
+ * خانة لكل سؤال، وخانتين فاضيين زيادة لأسئلة جديدة (لحد 10).
+ * لكل سؤال: خانة للنص، وخانة checkboxes (اختياري؟ مهم؟)
+ */
+export function buildQuestionsModal(team) {
+  const slots = [...team.questions];
+  const total = Math.min(MAX_QUESTIONS, team.questions.length + 2);
+  while (slots.length < total) slots.push(null);
+
+  const blocks = [
+    {
+      type: "context",
+      elements: [mrkdwn(`*${escapeMrkdwn(team.name)}* · Empty a question to remove it. Standups already written keep their old wording.`)],
+    },
+  ];
+  slots.forEach((question, i) => {
+    const flags = QUESTION_FLAGS.filter((flag) => question?.[flag.value]);
+    blocks.push(
+      input(
+        `q${i}`,
+        `Question ${i + 1}`,
+        {
+          type: "plain_text_input",
+          max_length: 150,
+          placeholder: plain(question ? "Leave empty to remove this question" : "e.g. What did you test yesterday?"),
+          ...(question && { initial_value: question.label }),
+        },
+        { optional: true },
+      ),
+      input(
+        `q${i}_flags`,
+        `Question ${i + 1} options`,
+        { type: "checkboxes", options: QUESTION_FLAGS, ...(flags.length > 0 && { initial_options: flags }) },
+        { optional: true },
+      ),
+    );
+  });
+
+  return {
+    type: "modal",
+    callback_id: VIEWS.questions,
+    // الـ keys بتاعة الأسئلة الموجودة بالترتيب: كده نعرف أنهي خانة كانت أنهي سؤال (null = خانة جديدة)
+    private_metadata: JSON.stringify({ teamId: String(team._id), keys: slots.map((q) => q?.key ?? null) }),
+    title: plain("Questions"),
+    submit: plain("Save"),
+    close: plain("Cancel"),
+    blocks,
+  };
+}
+
+/**
+ * يقرا فورم الأسئلة: الخانة الفاضية = السؤال اتمسح.
+ * السؤال الموجود بيحتفظ بالـ key بتاعه (والـ placeholder)، والجديد بياخد key جديد عمره ما اتستخدم
+ * (عشان إجابات قديمة متتربطش بسؤال جديد بالغلط)
+ */
+export function readQuestions(view, team) {
+  const { keys } = JSON.parse(view.private_metadata);
+  const existing = new Map(team.questions.map((q) => [q.key, q]));
+  const stamp = Date.now().toString(36);
+
+  const questions = [];
+  keys.forEach((key, i) => {
+    const label = (valueOf(view, `q${i}`).value ?? "").trim();
+    if (!label) return;
+    const flags = new Set((valueOf(view, `q${i}_flags`).selected_options ?? []).map((o) => o.value));
+    const old = key ? existing.get(key) : null;
+    questions.push({
+      key: old ? key : `q_${stamp}_${i}`,
+      label,
+      ...(old?.placeholder && { placeholder: old.placeholder }),
+      optional: flags.has("optional"),
+      highlight: flags.has("highlight"),
+    });
+  });
+
+  const errors = questions.length === 0 ? { q0: "Keep at least one question" } : {};
+  return { questions, errors };
+}
+
+// ---------------------------------------------------------------------------
+// 4) الأعضاء والـ leads
+// ---------------------------------------------------------------------------
+
+/** canEditLeads = أدمن الـ workspace بس هو اللي يختار الـ leads */
+export function buildMembersModal(team, { canEditLeads }) {
+  const leads = team.leads ?? [];
+  return {
+    type: "modal",
+    callback_id: VIEWS.members,
+    private_metadata: JSON.stringify({ teamId: String(team._id) }),
+    title: plain("Members"),
+    submit: plain("Save"),
+    close: plain("Cancel"),
+    blocks: [
+      { type: "context", elements: [mrkdwn(`*${escapeMrkdwn(team.name)}* · Members get reminders and write this team's standup.`)] },
+      input(
+        "members",
+        "Members",
+        {
+          type: "multi_users_select",
+          placeholder: plain("Add people"),
+          ...(team.members.length > 0 && { initial_users: team.members }),
+        },
+        { optional: true },
+      ),
+      ...(canEditLeads
+        ? [
+            input(
+              "leads",
+              "Leads",
+              {
+                type: "multi_users_select",
+                placeholder: plain("Choose team leads"),
+                ...(leads.length > 0 && { initial_users: leads }),
+              },
+              { optional: true, hint: plain("Leads can change this team's settings, questions and members") },
+            ),
+          ]
+        : []),
+    ],
+  };
+}
+
+/** leads = undefined لو الخانة مش في الفورم (يعني اللي فتحه lead مش أدمن) */
+export function readMembers(view) {
+  const leadsBlock = view.state.values.leads;
+  return {
+    members: valueOf(view, "members").selected_users ?? [],
+    leads: leadsBlock ? (leadsBlock.value?.selected_users ?? []) : undefined,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 5) تيم جديد
+// ---------------------------------------------------------------------------
+
+export function buildCreateTeamModal() {
+  return {
+    type: "modal",
+    callback_id: VIEWS.create,
+    title: plain("New team"),
+    submit: plain("Create"),
+    close: plain("Cancel"),
+    blocks: [
+      input("name", "Team name", { type: "plain_text_input", max_length: 50, placeholder: plain("e.g. Mobile") }),
+      input(
+        "key",
+        "Short name for commands",
+        { type: "plain_text_input", max_length: 30, placeholder: plain("e.g. mobile") },
+        { optional: true, hint: plain("Used in commands like /ourpulse remind mobile. English letters, numbers and - only. Leave empty to make it from the name.") },
+      ),
+      input(
+        "channel",
+        "Standup channel",
+        { type: "conversations_select", filter: { include: ["public", "private"], exclude_bot_users: true } },
+        { optional: true, hint: plain("Add @OurPulse to the channel first (/invite @OurPulse)") },
+      ),
+      { type: "context", elements: [mrkdwn("The team starts with the default questions and times. You can change them after.")] },
+    ],
+  };
+}
+
+/** "Mobile App" ← "mobile-app" (اللي مش حروف إنجليزي أو أرقام بيبقى -) */
+export function teamKeyFrom(text) {
+  return text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+export function readCreateTeam(view) {
+  const name = (valueOf(view, "name").value ?? "").trim();
+  const typedKey = (valueOf(view, "key").value ?? "").trim();
+  const key = teamKeyFrom(typedKey || name);
+
+  const errors = {};
+  if (!name) errors.name = "The team needs a name";
+  else if (!key) errors.key = "Write a short English name: letters, numbers and - only";
+
+  return { name, key, channelId: valueOf(view, "channel").selected_conversation ?? null, errors };
+}

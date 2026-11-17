@@ -6,7 +6,7 @@
 const caches = new WeakMap();
 const TTL_MS = 10 * 60_000;
 
-/** { name, avatarUrl } (محتاج scope users:read) */
+/** { name, avatarUrl, isAdmin } (محتاج scope users:read) */
 export async function getProfile(client, userId) {
   if (!caches.has(client)) caches.set(client, new Map());
   const cache = caches.get(client);
@@ -19,10 +19,11 @@ export async function getProfile(client, userId) {
     profile = {
       name: user.profile?.display_name || user.real_name || user.name,
       avatarUrl: user.profile?.image_72,
+      isAdmin: Boolean(user.is_admin || user.is_owner), // أدمن أو owner في الـ workspace
     };
   } catch {
     // حساب اتقفل أو اتمسح: نكمّل بالـ ID بدل ما الملخص كله يقع
-    profile = { name: userId, avatarUrl: undefined };
+    profile = { name: userId, avatarUrl: undefined, isAdmin: false };
   }
   cache.set(userId, { profile, expires: Date.now() + TTL_MS });
   return profile;

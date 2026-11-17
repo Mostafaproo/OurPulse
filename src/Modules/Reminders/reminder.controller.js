@@ -72,7 +72,7 @@ export const sendReminder = async ({ client, logger, team, userId, day, kind, se
 };
 
 // ---------------------------------------------------------------------------
-// 2) /ourpulse remind <team>: الأدمن يفكّر التيم دلوقتي (adminOnly قبله في reminder.route.js)
+// 2) /ourpulse remind <team>: الأدمن أو الـ lead يفكّر التيم دلوقتي (teamManagerOnly قبله في reminder.route.js)
 // ---------------------------------------------------------------------------
 
 export const remindNow = async ({ command, args, client, respond, logger }) => {

@@ -1,14 +1,15 @@
 // Router زي بتاع Express، بس لـ Slack:
 //
-//   router.command("link", adminOnly, linkTeamChannel)  ← زي router.delete("/delete/:id", auth, deleteMessage)
-//   router.view("ourpulse_standup", onStandupSubmit)      ← submit لفورم (modal)
-//   router.action("ourpulse_open_standup", onClick)       ← ضغطة زرار
+//   router.command("link", teamManagerOnly, linkTeamChannel)  ← زي router.delete("/delete/:id", auth, deleteMessage)
+//   router.view("ourpulse_standup", onStandupSubmit)            ← submit لفورم (modal)
+//   router.action("ourpulse_open_standup", onClick)             ← ضغطة زرار
+//   router.event("app_home_opened", onHomeOpened)               ← event من Slack (الخطوة 5)
 //
 // و mountRouters بيركّبهم كلهم على الـ app، زي app.use("/api/...", router) في app.controller.js بتاع Sara7a
 import { cmd } from "./slackText.js";
 
 export function Router() {
-  const routes = { commands: new Map(), views: new Map(), actions: new Map() };
+  const routes = { commands: new Map(), views: new Map(), actions: new Map(), events: new Map() };
   return {
     routes,
     /** /ourpulse <name>: الـ handlers بيتنفذوا بالترتيب (middlewares وبعدين الـ controller) */
@@ -24,12 +25,17 @@ export function Router() {
       routes.actions.set(actionId, handler);
       return this;
     },
+    /** event من Slack (زي app_home_opened). Bolt بيعمل ack للـ events لوحده */
+    event(type, handler) {
+      routes.events.set(type, handler);
+      return this;
+    },
   };
 }
 
 /**
  * بيشغّل الـ handlers واحد ورا التاني. كل middleware لازم ينادي next() عشان اللي بعده يشتغل،
- * ولو منادهاش (زي adminOnly لما المستخدم مش أدمن) الطلب بيقف عنده. زي Express بالظبط
+ * ولو منادهاش (زي teamManagerOnly لما المستخدم مش مسموحله) الطلب بيقف عنده. زي Express بالظبط
  */
 function chain(handlers) {
   return async (args) => {
@@ -45,12 +51,13 @@ function chain(handlers) {
 /**
  * بيركّب كل الـ routers على الـ app:
  * - أمر واحد (/ourpulse) بيقرا الأمر الفرعي ويوديه للـ route بتاعه
- * - كل الفورمز (app.view) وكل الزراير (app.action)
+ * - كل الفورمز (app.view) وكل الزراير (app.action) وكل الـ events (app.event)
  */
 export function mountRouters(app, slashCommand, routers) {
   const commands = new Map();
   const views = new Set();
   const actions = new Set();
+  const events = new Set();
 
   for (const router of routers) {
     for (const [name, handlers] of router.routes.commands) {
@@ -66,6 +73,11 @@ export function mountRouters(app, slashCommand, routers) {
       if (actions.has(actionId)) throw new Error(`Action "${actionId}" is registered twice`);
       actions.add(actionId);
       app.action(actionId, handler);
+    }
+    for (const [type, handler] of router.routes.events) {
+      if (events.has(type)) throw new Error(`Event "${type}" is registered twice`);
+      events.add(type);
+      app.event(type, handler);
     }
   }
 

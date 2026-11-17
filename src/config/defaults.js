@@ -19,7 +19,8 @@ export const DEFAULT_REPORT = Object.freeze({
   style: "thread",
 });
 
-const DEFAULT_QUESTIONS = [
+// الأسئلة لأي تيم جديد (من الـ seed، أو من "New team" في Slack)
+export const DEFAULT_QUESTIONS = [
   {
     key: "yesterday",
     label: "What did you do yesterday?",

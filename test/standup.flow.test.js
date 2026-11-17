@@ -198,7 +198,7 @@ test("the unique index blocks a second document for the same team, user and day"
 });
 
 test("link: only saved after the bot can post in the channel", async () => {
-  // مين يقدر يستخدمه (الأدمن بس) بيتختبر في router.test.js (adminOnly)
+  // مين يقدر يستخدمه (الأدمن والـ lead) بيتختبر في settings.flow.test.js (teamManagerOnly)
   const replies = [];
   const respond = async (text) => replies.push(text);
 

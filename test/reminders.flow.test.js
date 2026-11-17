@@ -178,7 +178,7 @@ test("after writing the standup, the reminder loses its button and says ✅ (onc
 });
 
 test("/ourpulse remind: missing members only, once a day each", async () => {
-  // مين يقدر يستخدمه (الأدمن بس) بيتختبر في router.test.js (adminOnly)
+  // مين يقدر يستخدمه (الأدمن والـ lead) بيتختبر في settings.flow.test.js (teamManagerOnly)
   const replies = [];
   const respond = async (text) => replies.push(text);
   const command = { user_id: ALICE };
@@ -213,9 +213,9 @@ test("settings: new teams get the defaults, old teams are backfilled by the seed
   assert.deepEqual({ ...frontend.report }, { enabled: true, mode: "summary", time: "12:00", style: "thread" });
 
   await TeamModel.collection.insertOne({ key: "legacy", name: "Legacy", questions: [{ key: "q", label: "Q" }], members: [] });
-  assert.deepEqual(await backfillTeamSettings(), { schedule: 1, report: 1 });
+  assert.deepEqual(await backfillTeamSettings(), { schedule: 1, report: 1, leads: 1 });
   const legacy = await findTeamByKey("legacy");
   assert.equal(legacy.schedule.time, "10:00");
   assert.equal(legacy.report.time, "12:00");
-  assert.deepEqual(await backfillTeamSettings(), { schedule: 0, report: 0 });
+  assert.deepEqual(await backfillTeamSettings(), { schedule: 0, report: 0, leads: 0 });
 });
