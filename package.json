@@ -1,0 +1,22 @@
+{
+  "name": "ourpulse",
+  "version": "0.1.0",
+  "description": "Daily standup Slack bot for the Our Education teams",
+  "type": "module",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "dev": "node --env-file=.env --watch index.js",
+    "start": "node --env-file=.env index.js",
+    "test": "node --test",
+    "seed": "node --env-file=.env scripts/seed.js"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "dependencies": {
+    "@slack/bolt": "^5.1.0",
+    "mongoose": "^9.12.1",
+    "node-cron": "^4.6.0"
+  }
+}

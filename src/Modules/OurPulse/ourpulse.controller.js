@@ -1,0 +1,30 @@
+// /ourpulse help و /ourpulse whoami
+import { cmd } from "../../Utils/slackText.js";
+
+const HELP_TEXT = [
+  "*OurPulse commands:*",
+  `• ${cmd("/ourpulse")}: write today's standup (or edit it)`,
+  `• ${cmd("/ourpulse join")}: join another team`,
+  `• ${cmd("/ourpulse teams")}: teams, reminder and report times, and members`,
+  `• ${cmd("/ourpulse whoami")}: your details as the bot sees them`,
+  `• ${cmd("/ourpulse help")}: this message`,
+  "",
+  "*Admins:*",
+  `• ${cmd("/ourpulse link <team>")}: link this channel to a team (e.g. ${cmd("/ourpulse link backend")})`,
+  `• ${cmd("/ourpulse remind <team>")}: remind everyone in the team who hasn't written yet, now`,
+  `• ${cmd("/ourpulse report <team>")}: post today's report now (or refresh it)`,
+].join("\n");
+
+export const showHelp = async ({ respond }) => {
+  await respond(HELP_TEXT);
+};
+
+export const showWhoAmI = async ({ command, client, respond }) => {
+  const { user } = await client.users.info({ user: command.user_id });
+  await respond([
+    `*Name:* ${user.real_name}`,
+    `*ID:* \`${user.id}\``,
+    `*Timezone:* ${user.tz} (${user.tz_label})`,
+    `*Workspace admin:* ${user.is_admin ? "Yes" : "No"}`,
+  ].join("\n"));
+};
