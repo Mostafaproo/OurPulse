@@ -39,9 +39,7 @@ const submitted = (values, privateMetadata) => ({
   state: { values: Object.fromEntries(Object.entries(values).map(([block, value]) => [block, { value }])) },
 });
 
-// ---------------------------------------------------------------------------
-// Home
-// ---------------------------------------------------------------------------
+// --- Home ---
 
 test("home for a member: their teams with today's status, and no management section", () => {
   const view = buildHome({ myTeams: [team], wroteTeamIds: new Set(), manageable: [], isAdmin: false, canJoin: true });
@@ -85,9 +83,7 @@ test("home stays under Slack's 100-block limit with 25 teams", () => {
   assert.ok(view.blocks.length <= 100, `got ${view.blocks.length} blocks`);
 });
 
-// ---------------------------------------------------------------------------
-// Team settings
-// ---------------------------------------------------------------------------
+// --- Team settings ---
 
 test("settings modal starts with the team's current values", () => {
   const view = buildTeamSettingsModal(team);
@@ -206,9 +202,7 @@ test("settings form errors: empty name, and no work days while reminders are on"
   assert.deepEqual(Object.keys(errors).sort(), ["days", "name"]);
 });
 
-// ---------------------------------------------------------------------------
-// Questions
-// ---------------------------------------------------------------------------
+// --- Questions ---
 
 test("questions modal: one row per question plus two empty rows, with flags pre-checked", () => {
   const view = buildQuestionsModal(team);
@@ -259,9 +253,7 @@ test("reading questions: removing them all is not allowed", () => {
   assert.deepEqual(readQuestions(view, team).errors, { q0: "Keep at least one question" });
 });
 
-// ---------------------------------------------------------------------------
-// Members, and the new team
-// ---------------------------------------------------------------------------
+// --- Members, and the new team ---
 
 test("members modal: the leads field only for admins", () => {
   const forAdmin = buildMembersModal(team, { canEditLeads: true });

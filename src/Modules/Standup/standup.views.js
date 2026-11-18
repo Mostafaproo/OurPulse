@@ -16,9 +16,7 @@ const ANSWER_ACTION = "answer";
 // Max text length of a section block in Slack
 const SECTION_TEXT_MAX = 3000;
 
-// ---------------------------------------------------------------------------
-// Forms
-// ---------------------------------------------------------------------------
+// --- Forms ---
 
 /** The "pick a team" form */
 export function buildPickTeamModal(teams, intro) {
@@ -50,10 +48,7 @@ export function readPickedTeamId(view) {
   return view.state.values[TEAM_BLOCK]?.[SELECT_ACTION]?.selected_option?.value;
 }
 
-/**
- * The standup form: a field for each of the team's questions.
- * If the person already wrote today's standup (existing), the fields are filled with their answers so they can edit them
- */
+/** The standup form: a field per team question, pre-filled with today's answers if they already wrote it (existing) */
 export function buildStandupModal(team, existing, now = new Date()) {
   const previous = new Map((existing?.answers ?? []).map((a) => [a.questionKey, a.text]));
   const header = `*${escapeMrkdwn(team.name)}* team · ${dayLabel(dayIn(team.timezone, now))}`;
@@ -89,11 +84,7 @@ export function buildStandupModal(team, existing, now = new Date()) {
   };
 }
 
-/**
- * Reads the answers from the form after submit, and returns:
- * - answers: ready to save
- * - errors: { block_id: "message" } if a required field is empty (or only spaces)
- */
+/** Reads the submitted answers → { answers (ready to save), errors: { block_id: "message" } for empty required fields } */
 export function readStandupAnswers(view, team) {
   const values = view.state.values;
   const answers = [];
@@ -113,14 +104,9 @@ export function readStandupAnswers(view, team) {
   return { answers, errors };
 }
 
-// ---------------------------------------------------------------------------
-// The standup message in the channel
-// ---------------------------------------------------------------------------
+// --- The standup message in the channel ---
 
-/**
- * The author's avatar and name + their answers. Used in the standup message and in the report (byPerson)
- * author = { name, avatarUrl } (from users.info)
- */
+/** The author's avatar and name + their answers (author = { name, avatarUrl } from users.info). Also used by byPerson */
 export function standupBlocks({ team, standup, author, withTeam = true }) {
   const highlightKeys = new Set(team.questions.filter((q) => q.highlight).map((q) => q.key));
   const title = withTeam
@@ -147,10 +133,7 @@ export function standupBlocks({ team, standup, author, withTeam = true }) {
   return [header, ...answerBlocks];
 }
 
-/**
- * One person's standup message (in the channel, or a reply in the report thread)
- * edited = true if this edits a message that was already posted
- */
+/** One person's standup message (in the channel, or a reply in the report thread); edited = it updates a posted message */
 export function buildStandupMessage({ team, standup, author, edited = false }) {
   const footer = {
     type: "context",

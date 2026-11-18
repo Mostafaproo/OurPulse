@@ -16,13 +16,8 @@ export function toMinutes(hhmm) {
   return hours * 60 + minutes;
 }
 
-/**
- * Where is the team in its schedule right now?
- * - day: "today" in the team's timezone
- * - workday: is today a workday with reminders on?
- * - sinceStart: minutes since the first reminder time (negative = not yet)
- * - active: are we inside the window when any reminder can be sent? (from the set time to the latest possible second reminder)
- */
+/** Where the team is in its schedule now: day (today in its timezone), workday, sinceStart (minutes since the first
+ * reminder time; negative = not yet) and active (inside the window when any reminder can still go out) */
 export function scheduleState(team, now = new Date()) {
   const schedule = scheduleOf(team);
   const { weekday, minutes } = localTime(team.timezone, now);
@@ -39,10 +34,7 @@ export function scheduleState(team, now = new Date()) {
   };
 }
 
-/**
- * Which reminder should this person get now? "first", "followUp" or null.
- * firstSentAt and followUpSentAt = when each was sent to them today (or undefined)
- */
+/** Which reminder this person should get now: "first", "followUp" or null (firstSentAt/followUpSentAt = sent today at) */
 export function nextReminderKind({ state, firstSentAt, followUpSentAt, now = new Date() }) {
   const { workday, sinceStart, schedule } = state;
   if (!workday || sinceStart < 0) return null;

@@ -15,9 +15,7 @@ import { scheduleState, nextReminderKind } from "./reminder.schedule.js";
 import { dayIn } from "../../Utils/day.js";
 import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 
-// ---------------------------------------------------------------------------
-// 1) Every minute (Utils/scheduler.js): who needs a reminder now?
-// ---------------------------------------------------------------------------
+// --- 1) Every minute (Utils/scheduler.js): who needs a reminder now? ---
 
 /** Returns how many reminders were sent (useful in tests and logs) */
 export const runReminderTick = async ({ client, logger, now = new Date() }) => {
@@ -71,9 +69,7 @@ export const sendReminder = async ({ client, logger, team, userId, day, kind, se
   }
 };
 
-// ---------------------------------------------------------------------------
-// 2) /ourpulse remind <team>: an admin or the lead reminds the team now (teamManagerOnly runs before it in reminder.route.js)
-// ---------------------------------------------------------------------------
+// --- 2) /ourpulse remind <team>: an admin or the lead reminds the team now (teamManagerOnly runs first) ---
 
 export const remindNow = async ({ command, args, client, respond, logger }) => {
   const team = args[0] ? await findTeamByKey(args[0]) : null;
@@ -107,9 +103,7 @@ export const remindNow = async ({ command, args, client, respond, logger }) => {
   await respond(lines.join("\n"));
 };
 
-// ---------------------------------------------------------------------------
-// 3) The "✍️ Write standup" button
-// ---------------------------------------------------------------------------
+// --- 3) The "✍️ Write standup" button ---
 
 /** The button was clicked: open the standup form right away (the same form as /ourpulse) */
 export const onOpenStandupClick = async ({ ack, body, action, client, respond }) => {
@@ -124,9 +118,7 @@ export const onOpenStandupClick = async ({ ack, body, action, client, respond })
   await client.views.open({ trigger_id: body.trigger_id, view: buildStandupModal(team, existing) });
 };
 
-// ---------------------------------------------------------------------------
-// 4) After they write the standup (standup.controller.js): remove the button from the reminder messages
-// ---------------------------------------------------------------------------
+// --- 4) After they write the standup (standup.controller.js): remove the button from the reminder messages ---
 
 /** Returns how many reminder messages were turned into ✅ */
 export const closeReminders = async ({ client, logger, team, userId, day, note }) => {

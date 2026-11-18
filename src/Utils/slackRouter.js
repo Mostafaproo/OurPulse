@@ -1,11 +1,5 @@
-// A Router like Express's, but for Slack:
-//
-//   router.command("link", teamManagerOnly, linkTeamChannel)  ← like router.delete("/delete/:id", auth, deleteMessage)
-//   router.view("ourpulse_standup", onStandupSubmit)            ← a form (modal) submit
-//   router.action("ourpulse_open_standup", onClick)             ← a button click
-//   router.event("app_home_opened", onHomeOpened)               ← an event from Slack (step 5)
-//
-// and mountRouters mounts them all on the app, like app.use("/api/...", router) in Sara7a's app.controller.js
+// An Express-like Router for Slack: router.command("link", teamManagerOnly, linkTeamChannel), plus .view, .action and .event.
+// mountRouters mounts them all on the app, like app.use("/api/...", router) in Sara7a.
 import { cmd } from "./slackText.js";
 
 export function Router() {
@@ -33,10 +27,7 @@ export function Router() {
   };
 }
 
-/**
- * Runs the handlers one after the other. Each middleware must call next() for the next one to run,
- * and if it doesn't (like teamManagerOnly when the user isn't allowed), the request stops there. Just like Express
- */
+/** Runs the handlers in order; a middleware that doesn't call next() (like teamManagerOnly) stops the request, like Express */
 function chain(handlers) {
   return async (args) => {
     let index = 0;
@@ -48,11 +39,7 @@ function chain(handlers) {
   };
 }
 
-/**
- * Mounts all the routers on the app:
- * - one command (/ourpulse) reads the subcommand and sends it to its route
- * - all forms (app.view), all buttons (app.action) and all events (app.event)
- */
+/** Mounts all routers: one /ourpulse command that dispatches subcommands, plus every form (view), button (action) and event */
 export function mountRouters(app, slashCommand, routers) {
   const commands = new Map();
   const views = new Set();

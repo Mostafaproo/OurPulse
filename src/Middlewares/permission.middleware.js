@@ -1,9 +1,5 @@
-// Like auth.middleware.js in Sara7a: it goes before the controller in the route,
-// and if the user isn't allowed, the request stops here and never reaches the controller:
-//
-//   router.command("remind", teamManagerOnly, remindNow);   ← /ourpulse remind frontend
-//
-// A workspace admin can manage any team, and a lead only their own team (step 5)
+// Like auth.middleware.js in Sara7a: runs before the controller (router.command("remind", teamManagerOnly, remindNow))
+// and stops the request unless the user is a workspace admin or this team's lead (step 5).
 import { findTeamByKey } from "../Modules/Teams/team.service.js";
 import { canManageTeam } from "../Utils/permissions.js";
 import { escapeMrkdwn } from "../Utils/slackText.js";

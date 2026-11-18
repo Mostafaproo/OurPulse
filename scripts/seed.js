@@ -1,6 +1,5 @@
-// Creates the default teams (Testing, Frontend and Backend) if they don't exist,
-// and adds the default settings (reminder and report times, empty leads) to old teams that don't have them.
-// Safe to run more than once: it never deletes or changes anything that already exists
+// Creates the default teams (Testing, Frontend, Backend) if missing, and gives old teams the default settings they lack.
+// Safe to run again: it never deletes or changes anything that already exists.
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import { DEFAULT_TEAMS } from "../src/config/defaults.js";
 import { seedTeams, backfillTeamSettings, listTeams } from "../src/Modules/Teams/team.service.js";

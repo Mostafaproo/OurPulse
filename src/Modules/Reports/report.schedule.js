@@ -8,11 +8,7 @@ export function reportOf(team) {
   return { ...DEFAULT_REPORT, ...(team.report ?? {}) };
 }
 
-/**
- * Should the report be posted now?
- * A workday (same days as reminders), and the clock is past the report time by less than two hours
- * (if the bot was down at report time, it posts it as soon as it's back, just like reminders)
- */
+/** Is the report due? A workday, up to two hours after its time (so a bot that was down still posts it, like reminders) */
 export function reportState(team, now = new Date()) {
   const report = reportOf(team);
   const { weekday, minutes } = localTime(team.timezone, now);

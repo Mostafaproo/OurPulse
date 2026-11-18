@@ -29,10 +29,7 @@ export const addMember = (teamId, userId) => {
 export const linkChannel = (teamId, channelId) =>
   TeamModel.findByIdAndUpdate(teamId, { $set: { channelId } }, { returnDocument: "after" }).lean();
 
-/**
- * Updates fields on the team (from the step 5 forms). fields = { name, "schedule.time": "10:00", ... }
- * runValidators: the model's rules (the time format, the enums, the number of questions) are checked on the update
- */
+/** Updates team fields (from the step 5 forms), e.g. { name, "schedule.time": "10:00" }; runValidators applies the model's rules */
 export const updateTeam = (teamId, fields) => {
   if (!mongoose.isValidObjectId(teamId)) return null;
   return TeamModel.findByIdAndUpdate(teamId, { $set: fields }, { returnDocument: "after", runValidators: true }).lean();
@@ -41,10 +38,7 @@ export const updateTeam = (teamId, fields) => {
 /** A new team (create runs the validators and defaults). toObject = the same shape as lean() */
 export const createTeam = async (data) => (await TeamModel.create(data)).toObject();
 
-/**
- * Deletes the team and everything that belongs to it: standups, reminders and reports.
- * Returns how many of each were deleted (for the message telling the admin what was deleted)
- */
+/** Deletes the team with its standups, reminders and reports; returns how many of each (for the admin's message) */
 export const deleteTeamWithData = async (teamId) => {
   const [team, standups, reminders, reports] = await Promise.all([
     TeamModel.deleteOne({ _id: teamId }),
@@ -60,11 +54,8 @@ export const deleteTeamWithData = async (teamId) => {
   };
 };
 
-/**
- * A small "migration": old teams in the database don't have the settings that were added later
- * (schedule from step 3, report from step 4, and leads from step 5).
- * We give them the defaults and leave any team that has settings as it is. Returns how many teams were updated for each one
- */
+/** A small "migration": gives old teams the defaults for settings added later (schedule, report, leads), leaving set ones alone.
+ * Returns how many teams were updated for each */
 export const backfillTeamSettings = async () => {
   const schedule = await TeamModel.updateMany(
     { schedule: { $exists: false } },

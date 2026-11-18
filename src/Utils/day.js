@@ -1,9 +1,6 @@
 // "Today" and the time in the team's timezone, not the server's and not UTC
 
-/**
- * The day in a given timezone, as "2026-11-16".
- * en-CA formats the date in exactly this order (year-month-day)
- */
+/** The day in a timezone, as "2026-11-16" (en-CA formats it year-month-day) */
 export function dayIn(timeZone, date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -29,10 +26,7 @@ const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** Full day names. Same order as Date.getDay(): 0 = Sunday */
 export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/**
- * The day of the week (0 = Sunday) and the minutes since midnight, in a given timezone.
- * e.g. Monday 10:30 in Cairo → { weekday: 1, minutes: 630 }
- */
+/** Weekday (0 = Sunday) and minutes since midnight in a timezone, e.g. Monday 10:30 in Cairo → { weekday: 1, minutes: 630 } */
 export function localTime(timeZone, date = new Date()) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {

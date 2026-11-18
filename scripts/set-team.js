@@ -1,12 +1,5 @@
-// Testing tool: changes a team's settings from the terminal (until we build settings in Slack in step 5)
-//
-// Usage: node --env-file=.env scripts/set-team.js <team> <field=value> [field=value ...]
-// Examples:
-//   node --env-file=.env scripts/set-team.js frontend report.time=15:30
-//   node --env-file=.env scripts/set-team.js frontend report.style=byQuestion
-//   node --env-file=.env scripts/set-team.js frontend report.mode=async
-//   node --env-file=.env scripts/set-team.js frontend schedule.time=10:00 schedule.followUpAfterMinutes=60
-//   node --env-file=.env scripts/set-team.js frontend schedule.days=0,1,2,3,4
+// Testing tool: changes a team's settings from the terminal, without Compass.
+// Usage: node --env-file=.env scripts/set-team.js <team> <field=value>...   (e.g. frontend report.time=15:30 report.mode=async)
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import TeamModel from "../src/Database/Models/team.model.js";
 import { scheduleOf } from "../src/Modules/Reminders/reminder.schedule.js";

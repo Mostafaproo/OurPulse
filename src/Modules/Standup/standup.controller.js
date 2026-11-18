@@ -16,9 +16,7 @@ import { cmd } from "../../Utils/slackText.js";
 
 const NO_TEAMS = `No teams yet 🤷 An admin needs to run ${cmd("npm run seed")} first`;
 
-// ---------------------------------------------------------------------------
-// 1) Commands: they open the form
-// ---------------------------------------------------------------------------
+// --- 1) Commands: they open the form ---
 
 /** /ourpulse: if the person is in one team, open the form right away; otherwise ask which team first */
 export const openStandup = async ({ command, client, respond }) => {
@@ -56,9 +54,7 @@ export const openJoin = async ({ command, client, respond }) => {
   });
 };
 
-// ---------------------------------------------------------------------------
-// 2) Form submissions
-// ---------------------------------------------------------------------------
+// --- 2) Form submissions ---
 
 /** A team was picked: add the person to it, and replace the same modal with the standup form (response_action: "update") */
 export const onPickTeamSubmit = async ({ ack, body, view }) => {

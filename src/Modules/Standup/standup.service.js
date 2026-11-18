@@ -6,10 +6,7 @@ import { dayIn } from "../../Utils/day.js";
 export const findTodayStandup = (team, userId, now = new Date()) =>
   StandupModel.findOne({ team: team._id, userId, day: dayIn(team.timezone, now) }).lean();
 
-/**
- * upsert = update if it exists, insert if it doesn't, in one operation.
- * The first time in the day it creates a new document; the second time it updates the same document
- */
+/** upsert: the first save of the day inserts a new document, later saves update the same one */
 export const saveTodayStandup = ({ team, userId, answers, now = new Date() }) =>
   StandupModel.findOneAndUpdate(
     { team: team._id, userId, day: dayIn(team.timezone, now) },

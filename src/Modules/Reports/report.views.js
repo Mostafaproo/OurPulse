@@ -9,15 +9,8 @@ const BLOCKER_PREVIEW = 200; //    "blocking you?" is shortened in the card; the
 
 const nameOf = (profiles, userId) => profiles.get(userId)?.name ?? userId;
 
-/**
- * The report message = a card (the numbers, who's blocked, who hasn't written yet) + the details, based on details:
- * - "thread": the details aren't here; they're replies under the message (the controller sends them)
- * - "byPerson": each person and their answers. If that's more than 50 blocks, we fall back to byQuestion
- * - "byQuestion": each question and everyone's answers to it
- * - "none": the card only (async: each standup was posted on its own)
- *
- * profiles = Map: userId → { name, avatarUrl }
- */
+/** The report = a card (numbers, who's blocked, who's missing) + details: "thread" (replies the controller sends), "byPerson"
+ * (falls back to byQuestion past 50 blocks), "byQuestion", or "none" (async). profiles = Map: userId → { name, avatarUrl } */
 export function buildReport({ team, day, standups, profiles, details }) {
   const card = buildCard({ team, day, standups, profiles, details });
 

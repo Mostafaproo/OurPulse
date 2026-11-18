@@ -1,10 +1,7 @@
 // All the database work for reminders
 import ReminderModel from "../../Database/Models/reminder.model.js";
 
-/**
- * "Claims" the reminder before sending it. If it was already claimed, the unique index rejects it (11000) and we return null.
- * This is what prevents duplicates: whoever claims first is the one who sends
- */
+/** "Claims" the reminder before sending: a second claim hits the unique index (11000) → null, so only one sender wins */
 export const claimReminder = async ({ team, userId, day, kind, sentBy = null, now = new Date() }) => {
   try {
     return await ReminderModel.create({ team: team._id, userId, day, kind, sentBy, sentAt: now });

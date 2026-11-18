@@ -76,11 +76,8 @@ function timeInputs(name, label, time) {
   ];
 }
 
-/**
- * Reads both fields and returns "HH:mm". If an old form was open when the bot was updated:
- * - it has the old time field ("<name>_time") → use that
- * - it has neither → undefined (we don't change the time)
- */
+/** Reads both fields and returns "HH:mm". A form opened before a bot update: the old "<name>_time" field,
+ * or undefined if neither is there (the time stays as it is) */
 function readTime(view, name) {
   const hour = valueOf(view, `${name}_hour`).selected_option?.value;
   const minute = valueOf(view, `${name}_minute`).selected_option?.value;
@@ -88,14 +85,10 @@ function readTime(view, name) {
   return valueOf(view, `${name}_time`).selected_time;
 }
 
-// ---------------------------------------------------------------------------
-// 1) The Home tab
-// ---------------------------------------------------------------------------
+// --- 1) The Home tab ---
 
-/**
- * myTeams = the teams this person is in, wroteTeamIds = a Set of the teams they wrote a standup for today,
- * manageable = the teams they can edit, isAdmin = workspace admin, canJoin = there are teams they're not in
- */
+/** myTeams = their teams, wroteTeamIds = Set of teams they posted for today, manageable = teams they can edit,
+ * isAdmin = workspace admin, canJoin = there are teams they're not in */
 export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin }) {
   const blocks = [
     { type: "header", text: plain("👋 Welcome to OurPulse") },
@@ -190,9 +183,7 @@ export function buildNoticeModal(text) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// 2) Team settings: the name, channel, workdays, reminders and report
-// ---------------------------------------------------------------------------
+// --- 2) Team settings: the name, channel, workdays, reminders and report ---
 
 export function buildTeamSettingsModal(team) {
   const schedule = scheduleOf(team);
@@ -274,12 +265,7 @@ export function buildTeamSettingsModal(team) {
   };
 }
 
-/**
- * Reads the settings form. Returns:
- * - fields: ready for $set (with dotted names like "schedule.time" to edit inside the subdocument)
- * - channelId: the selected channel (or null)
- * - errors: { block_id: "message" }
- */
+/** Reads the settings form → { fields (dotted names for $set, like "schedule.time"), channelId (or null), errors } */
 export function readTeamSettings(view) {
   const name = (valueOf(view, "name").value ?? "").trim();
   const days = (valueOf(view, "days").selected_options ?? []).map((o) => Number(o.value)).sort((a, b) => a - b);
@@ -313,19 +299,14 @@ export function readTeamSettings(view) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// 3) Questions
-// ---------------------------------------------------------------------------
+// --- 3) Questions ---
 
 const QUESTION_FLAGS = [
   option("Optional (can be left empty)", "optional"),
   option("Important (shown with ⚠️ in the report)", "highlight"),
 ];
 
-/**
- * A field for each question, plus two empty fields for new questions (up to 10).
- * For each question: a text field and a checkboxes field (optional? highlight?)
- */
+/** A row per question (text + optional/highlight checkboxes), plus two empty rows for new ones (up to 10) */
 export function buildQuestionsModal(team) {
   const slots = [...team.questions];
   const total = Math.min(MAX_QUESTIONS, team.questions.length + 2);
@@ -372,11 +353,8 @@ export function buildQuestionsModal(team) {
   };
 }
 
-/**
- * Reads the questions form: an empty field = the question was deleted.
- * An existing question keeps its key (and placeholder), and a new one gets a fresh key that was never used
- * (so old answers don't get linked to a new question by mistake)
- */
+/** Reads the questions form: an empty field = deleted. Existing questions keep their key (and placeholder); new ones get
+ * a never-used key, so old answers never attach to a new question */
 export function readQuestions(view, team) {
   const { keys } = JSON.parse(view.private_metadata);
   const existing = new Map(team.questions.map((q) => [q.key, q]));
@@ -401,9 +379,7 @@ export function readQuestions(view, team) {
   return { questions, errors };
 }
 
-// ---------------------------------------------------------------------------
-// 4) Members and leads
-// ---------------------------------------------------------------------------
+// --- 4) Members and leads ---
 
 /** canEditLeads = only a workspace admin can pick the leads */
 export function buildMembersModal(team, { canEditLeads }) {
@@ -454,9 +430,7 @@ export function readMembers(view) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// 5) New team
-// ---------------------------------------------------------------------------
+// --- 5) New team ---
 
 export function buildCreateTeamModal() {
   return {

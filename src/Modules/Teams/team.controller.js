@@ -24,10 +24,7 @@ export const showTeams = async ({ respond }) => {
   await respond(lines.join("\n\n"));
 };
 
-/**
- * /ourpulse link <team>: links the channel the command was typed in to a team.
- * For admins and the team's lead: teamManagerOnly runs before it in team.route.js
- */
+/** /ourpulse link <team>: links the channel the command was typed in to a team (teamManagerOnly runs first) */
 export const linkTeamChannel = async ({ command, args, client, respond }) => {
   const team = args[0] ? await findTeamByKey(args[0]) : null;
   if (!team) {
@@ -46,12 +43,8 @@ export const linkTeamChannel = async ({ command, args, client, respond }) => {
   await linkChannel(team._id, command.channel_id);
 };
 
-/**
- * Posts in the channel that it now belongs to the team. This is also a **test** that the bot can write there:
- * if it isn't a member, we find out now (before saving), not tomorrow morning.
- * Returns null if all is well, or the error code (not_in_channel or channel_not_found).
- * Used by /ourpulse link, the settings form, and the new team form (step 5)
- */
+/** Announces the team in the channel, which also **tests** that the bot can post there, before we save anything.
+ * Returns null if OK, or the error code (not_in_channel / channel_not_found). Used by link, settings and New team */
 export async function announceChannel(client, channelId, teamName) {
   try {
     await client.chat.postMessage({

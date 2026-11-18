@@ -1,8 +1,5 @@
-// Testing tool: changes a team's reminder time without Compass (until we build settings in Slack in step 5)
-//
-// Usage:   node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUpMinutes]
-// Example: node --env-file=.env scripts/set-schedule.js testing 15:30 2
-// Undo:    node --env-file=.env scripts/set-schedule.js testing 10:00 60
+// Testing tool: changes a team's reminder time from the terminal, without Compass.
+// Usage: node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUpMinutes]   (default: 10:00 60)
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import TeamModel from "../src/Database/Models/team.model.js";
 import { scheduleOf } from "../src/Modules/Reminders/reminder.schedule.js";

@@ -1,10 +1,7 @@
 // All the database work for reports
 import ReportModel from "../../Database/Models/report.model.js";
 
-/**
- * "Claims" today's report before posting it. If it was already claimed, the unique index rejects it (11000) and we return null.
- * Same idea as claimReminder: whoever claims first is the one who posts
- */
+/** "Claims" today's report before posting: a second claim hits the unique index (11000) → null (same idea as claimReminder) */
 export const claimReport = async ({ team, day }) => {
   try {
     return await ReportModel.create({ team: team._id, day });

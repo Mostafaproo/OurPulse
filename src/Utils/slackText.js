@@ -9,10 +9,7 @@ export const plain = (text) => ({ type: "plain_text", text, emoji: true });
 /** A mrkdwn object: for formatted text (bold, mentions and links) */
 export const mrkdwn = (text) => ({ type: "mrkdwn", text });
 
-/**
- * Any text a user wrote must be escaped before it goes into mrkdwn.
- * Without it, someone writing <!channel> in an answer would mention everyone in the channel
- */
+/** Escape any user text before it goes into mrkdwn, or an answer with <!channel> would ping the whole channel */
 export function escapeMrkdwn(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

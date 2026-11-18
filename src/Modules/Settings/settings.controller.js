@@ -30,9 +30,7 @@ import { escapeMrkdwn } from "../../Utils/slackText.js";
 const CHANNEL_HELP = "Add the bot to that channel first (type /invite @OurPulse in it), then save again";
 const SOMETHING_WRONG = "Something went wrong 😕 Nothing was saved. Please try again.";
 
-// ---------------------------------------------------------------------------
-// 1) The Home tab
-// ---------------------------------------------------------------------------
+// --- 1) The Home tab ---
 
 /** Builds the Home tab for this person and publishes it (views.publish). Each person sees a page made for them */
 export const publishHome = async (client, userId) => {
@@ -76,9 +74,7 @@ export const showSettingsLink = async ({ command, respond }) => {
   );
 };
 
-// ---------------------------------------------------------------------------
-// 2) The buttons on the Home tab
-// ---------------------------------------------------------------------------
+// --- 2) The buttons on the Home tab ---
 
 /** Does the team exist, and can this person edit it? → { team } or { error } */
 async function loadTeamForManager(client, userId, teamId) {
@@ -90,10 +86,7 @@ async function loadTeamForManager(client, userId, teamId) {
   return { team };
 }
 
-/**
- * A button on a specific team (Settings, Questions or Members): check the permission, then open the form.
- * The button only shows for people who can edit, but **we check again here**: permissions are always checked on the server
- */
+/** A team button (Settings, Questions, Members): checks the permission **again on the server**, then opens the form */
 const openForTeam = (buildView) => async ({ ack, body, action, client }) => {
   await ack();
   const userId = body.user.id;
@@ -148,11 +141,8 @@ export const onDeleteTeam = async ({ ack, body, action, client, logger }) => {
   await refreshHome(client, userId, logger);
 };
 
-// ---------------------------------------------------------------------------
-// 3) Form submissions
-// ---------------------------------------------------------------------------
-// They all follow the same order: check permission → read and validate (errors inside the form) → ack → save → refresh the page.
-// If the permission was removed while the form was open, the form turns into a message (response_action: "update")
+// --- 3) Form submissions ---
+// Each: check permission → validate (errors in the form) → ack → save → refresh Home. Lost permission → a message instead
 
 export const onTeamSettingsSubmit = async ({ ack, body, view, client, logger }) => {
   const userId = body.user.id;

@@ -1,8 +1,7 @@
 // Slack users: name and avatar, and direct messages
 
-// The report needs the names of the whole team, and it's updated with every late standup.
-// So we cache the name and avatar for 10 minutes instead of asking Slack every time.
-// A WeakMap keyed by client: each client has its own cache (and each test uses a new fake client)
+// The report needs every member's name and refreshes with each late standup, so names/avatars are cached for 10 minutes.
+// One cache per client (WeakMap), so each test's fake client starts empty.
 const caches = new WeakMap();
 const TTL_MS = 10 * 60_000;
 

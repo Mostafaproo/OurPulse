@@ -32,9 +32,7 @@ const standup = (userId, yesterday, today, blockers = "") => ({
 });
 const texts = (blocks) => blocks.flatMap((b) => [b.text?.text, ...(b.elements ?? []).map((e) => e.text)]).filter(Boolean);
 
-// ---------------------------------------------------------------------------
-// Timing
-// ---------------------------------------------------------------------------
+// --- Timing ---
 
 test("report is due from 12:00 for two hours, on workdays only", () => {
   const due = (time, t = team, date = MONDAY) => reportState(t, cairo(date, time)).due;
@@ -64,9 +62,7 @@ test("describeReport", () => {
   assert.equal(describeReport({ ...DEFAULT_REPORT, enabled: false }), "Report off");
 });
 
-// ---------------------------------------------------------------------------
-// The card
-// ---------------------------------------------------------------------------
+// --- The card ---
 
 test("card: header, how many wrote, who is blocked, who is missing, and a thread hint", () => {
   const standups = [standup("U1", "login", "tests", "waiting for <the API> & the design"), standup("U2", "UI", "review")];
@@ -93,9 +89,7 @@ test("card: everyone wrote and nobody is blocked", () => {
   assert.equal(blocks.length, 3);
 });
 
-// ---------------------------------------------------------------------------
-// The details
-// ---------------------------------------------------------------------------
+// --- The details ---
 
 test("byQuestion: one section per answered question, every answer on its own line", () => {
   const standups = [standup("U1", "login", "tests"), standup("U2", "UI", "review")];

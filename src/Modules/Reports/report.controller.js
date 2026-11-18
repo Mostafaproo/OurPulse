@@ -12,19 +12,10 @@ import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 // errors that mean "we can't write in this channel" (not a bug in the code)
 const CHANNEL_ERRORS = ["not_in_channel", "channel_not_found", "is_archived"];
 
-// ---------------------------------------------------------------------------
-// 1) After someone writes (or edits) their standup (standup.controller.js)
-// ---------------------------------------------------------------------------
+// --- 1) After someone writes (or edits) their standup (standup.controller.js) ---
 
-/**
- * Posts the standup based on the team's mode:
- * - async: its own message in the channel as soon as it's done (like step 2)
- * - summary, report not posted yet: nothing. The standup goes out with the report
- * - summary, report already posted (written late): a reply in the thread, or the report is updated
- * And once the report is out, its numbers (X of Y posted) are updated in both cases.
- *
- * Returns { note, confirm } if the standup is waiting for the report, so we can tell the person when it will be posted
- */
+/** Posts the standup by team mode: async → now; summary → with the report (if late: a thread reply or a report update).
+ * Returns { note, confirm } when it waits for the report, so we can tell the person when it will be posted */
 export const publishStandup = async ({ client, team, standup }) => {
   if (!team.channelId) {
     await notifyUser(
@@ -64,10 +55,7 @@ export const publishStandup = async ({ client, team, standup }) => {
   return {};
 };
 
-/**
- * One person's standup message: postMessage the first time (a reply in the thread if threadTs is set),
- * then an update of the same message (using the ts saved on the standup)
- */
+/** One person's standup message: postMessage the first time (a thread reply if threadTs), then update it by its saved ts */
 async function upsertStandupMessage({ client, team, standup, threadTs }) {
   const author = await getProfile(client, standup.userId);
   const message = buildStandupMessage({ team, standup, author, edited: Boolean(standup.message) });
@@ -91,9 +79,7 @@ async function upsertStandupMessage({ client, team, standup, threadTs }) {
   await setStandupMessage(standup._id, { channel: posted.channel, ts: posted.ts });
 }
 
-// ---------------------------------------------------------------------------
-// 2) The report
-// ---------------------------------------------------------------------------
+// --- 2) The report ---
 
 /** Every minute (Utils/scheduler.js): is a report due? Returns how many reports were posted */
 export const runReportTick = async ({ client, logger, now = new Date() }) => {
@@ -157,9 +143,7 @@ async function refreshReport({ client, team, report }) {
   await client.chat.update({ channel: report.message.channel, ts: report.message.ts, ...message });
 }
 
-// ---------------------------------------------------------------------------
-// 3) /ourpulse report <team>: posts today's report now, or updates it (teamManagerOnly runs before it in report.route.js)
-// ---------------------------------------------------------------------------
+// --- 3) /ourpulse report <team>: posts today's report now, or updates it (teamManagerOnly runs first) ---
 
 export const reportNow = async ({ args, client, respond, logger }) => {
   const team = args[0] ? await findTeamByKey(args[0]) : null;

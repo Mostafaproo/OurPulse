@@ -109,9 +109,7 @@ function settingsSubmission(team, changes = {}) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// The Home tab
-// ---------------------------------------------------------------------------
+// --- The Home tab ---
 
 test("home: a member sees their team and today's status, but nothing to manage", async () => {
   const client = fakeClient();
@@ -157,9 +155,7 @@ test("join from Home: only the teams you're not in", async () => {
   assert.deepEqual(options, ["Backend", "Testing"]);
 });
 
-// ---------------------------------------------------------------------------
-// Permissions
-// ---------------------------------------------------------------------------
+// --- Permissions ---
 
 test("buttons check permissions on the server: a plain member gets a notice, the lead gets the form", async () => {
   const frontend = await findTeamByKey("frontend");
@@ -197,9 +193,7 @@ test("teamManagerOnly: admins and the team's leads pass, everyone else stops", a
   assert.equal((await run(MEMBER, [])).reached, true); // no team: the controller replies with the choices
 });
 
-// ---------------------------------------------------------------------------
-// Forms
-// ---------------------------------------------------------------------------
+// --- Forms ---
 
 test("settings: saved with dotted paths, the new channel is tested first, and Home refreshes", async () => {
   const frontend = await findTeamByKey("frontend");

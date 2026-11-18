@@ -1,6 +1,5 @@
-// Who can edit what (step 5):
-// - a workspace admin (or owner): any team; can also create and delete teams, and pick the leads
-// - a team lead: their own team only (settings, questions, members, and link, remind and report)
+// Who can edit what (step 5): workspace admins/owners → any team, plus creating/deleting teams and picking leads;
+// a team lead → their own team only (settings, questions, members, link, remind, report).
 import { getProfile } from "./slackUsers.js";
 
 /** Workspace admin or owner? (from the names cache: 10 minutes) */
