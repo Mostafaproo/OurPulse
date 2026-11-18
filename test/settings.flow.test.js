@@ -97,11 +97,13 @@ function settingsSubmission(team, changes = {}) {
     channel: { selected_conversation: team.channelId },
     days: { selected_options: team.schedule.days.map((d) => ({ value: String(d) })) },
     reminders_on: { selected_options: [{ value: "on" }] },
-    reminder_time: { selected_time: "10:00" },
+    reminder_hour: { selected_option: { value: "10" } },
+    reminder_minute: { selected_option: { value: "00" } },
     follow_up: { selected_option: { value: "60" } },
     report_on: { selected_options: [{ value: "on" }] },
     report_mode: { selected_option: { value: "summary" } },
-    report_time: { selected_time: "12:00" },
+    report_hour: { selected_option: { value: "12" } },
+    report_minute: { selected_option: { value: "00" } },
     report_style: { selected_option: { value: "thread" } },
     ...changes,
   });
@@ -205,7 +207,10 @@ test("settings: saved with dotted paths, the new channel is tested first, and Ho
   const view = settingsSubmission(frontend, {
     name: { value: "Web" },
     channel: { selected_conversation: "C0WEB" },
-    reminder_time: { selected_time: "09:30" },
+    reminder_hour: { selected_option: { value: "09" } },
+    reminder_minute: { selected_option: { value: "35" } }, // أي دقيقة
+    report_minute: { selected_option: { value: "15" } }, // الساعة زي ما هي (12)، والدقايق بس اتغيرت
+
     report_style: { selected_option: { value: "byQuestion" } },
   });
 
@@ -214,7 +219,8 @@ test("settings: saved with dotted paths, the new channel is tested first, and Ho
   const saved = await findTeamByKey("frontend");
   assert.equal(saved.name, "Web");
   assert.equal(saved.channelId, "C0WEB");
-  assert.equal(saved.schedule.time, "09:30");
+  assert.equal(saved.schedule.time, "09:35");
+  assert.equal(saved.report.time, "12:15");
   assert.deepEqual(saved.schedule.days, [0, 1, 2, 3, 4]); // اللي متغيرش فضل زي ما هو
   assert.equal(saved.report.style, "byQuestion");
   assert.equal(client.posts()[0].channel, "C0WEB"); // ✅ اتكتب في الـ channel الجديدة

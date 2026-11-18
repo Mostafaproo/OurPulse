@@ -51,6 +51,43 @@ const input = (blockId, label, element, extra = {}) => ({
 /** القيمة اللي اتكتبت أو اتختارت في خانة (أو {} لو الخانة مش في الفورم) */
 const valueOf = (view, blockId) => view.state.values[blockId]?.value ?? {};
 
+// الوقت = خانتين: الساعة (12 AM لـ 11 PM) والدقايق (00 لـ 59)، عشان أي دقيقة تبقى قدامك تختارها.
+// (خانة الوقت بتاعة Slack، الـ timepicker، بتعرض الساعات بس: 1:00 PM و 2:00 PM...)
+const twoDigits = (n) => String(n).padStart(2, "0"); // 5 ← "05"
+const hourLabel = (hour) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`; // 0 ← "12 AM"، 13 ← "1 PM"
+// القيمة "00" لـ "23" (زي ما بنحفظ)، والكلام اللي بيظهر بنظام 12 ساعة (زي Slack)
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => option(hourLabel(hour), twoDigits(hour)));
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, minute) => option(twoDigits(minute), twoDigits(minute)));
+
+/** خانتين للوقت: "<name>_hour" و "<name>_minute"، ومختار فيهم الوقت الحالي ("14:30" ← 2 PM و 30) */
+function timeInputs(name, label, time) {
+  const [hour, minute] = time.split(":");
+  return [
+    input(`${name}_hour`, label, {
+      type: "static_select",
+      options: HOUR_OPTIONS,
+      initial_option: HOUR_OPTIONS.find((o) => o.value === hour),
+    }),
+    input(`${name}_minute`, "Minutes", {
+      type: "static_select",
+      options: MINUTE_OPTIONS,
+      initial_option: MINUTE_OPTIONS.find((o) => o.value === minute),
+    }),
+  ];
+}
+
+/**
+ * يقرا الخانتين ويرجّع "HH:mm". ولو فورم قديم كان مفتوح وقت تحديث البوت:
+ * - فيه خانة الوقت القديمة ("<name>_time") ← ناخد منها
+ * - مفيهوش ولا دي ولا دي ← undefined (منغيّرش الوقت)
+ */
+function readTime(view, name) {
+  const hour = valueOf(view, `${name}_hour`).selected_option?.value;
+  const minute = valueOf(view, `${name}_minute`).selected_option?.value;
+  if (hour && minute) return `${hour}:${minute}`;
+  return valueOf(view, `${name}_time`).selected_time;
+}
+
 // ---------------------------------------------------------------------------
 // 1) صفحة Home
 // ---------------------------------------------------------------------------
@@ -208,7 +245,7 @@ export function buildTeamSettingsModal(team) {
         { type: "checkboxes", options: [remindersOn], ...(schedule.enabled && { initial_options: [remindersOn] }) },
         { optional: true },
       ),
-      input("reminder_time", "First reminder at", { type: "timepicker", initial_time: schedule.time }),
+      ...timeInputs("reminder", "First reminder at", schedule.time),
       input("follow_up", "Second reminder", {
         type: "static_select",
         options: followUpOptions,
@@ -227,7 +264,7 @@ export function buildTeamSettingsModal(team) {
         options: modeOptions,
         initial_option: modeOptions.find((o) => o.value === report.mode),
       }),
-      input("report_time", "Report at", { type: "timepicker", initial_time: report.time }),
+      ...timeInputs("report", "Report at", report.time),
       input("report_style", "Report style", {
         type: "radio_buttons",
         options: styleOptions,
@@ -248,6 +285,10 @@ export function readTeamSettings(view) {
   const days = (valueOf(view, "days").selected_options ?? []).map((o) => Number(o.value)).sort((a, b) => a - b);
   const remindersEnabled = (valueOf(view, "reminders_on").selected_options ?? []).length > 0;
   const reportEnabled = (valueOf(view, "report_on").selected_options ?? []).length > 0;
+  // خانات الوقت مطلوبة، فـ Slack مش هيبعت الفورم من غيرها. لو مش موجودة خالص (فورم قديم)،
+  // readTime بترجّع undefined، ومنغيّرش الوقت بدل ما نحفظ undefined
+  const reminderTime = readTime(view, "reminder");
+  const reportTime = readTime(view, "report");
 
   const errors = {};
   if (!name) errors.name = "The team needs a name";
@@ -262,11 +303,11 @@ export function readTeamSettings(view) {
       name,
       "schedule.enabled": remindersEnabled,
       "schedule.days": days,
-      "schedule.time": valueOf(view, "reminder_time").selected_time,
+      ...(reminderTime && { "schedule.time": reminderTime }),
       "schedule.followUpAfterMinutes": Number(valueOf(view, "follow_up").selected_option?.value ?? 0),
       "report.enabled": reportEnabled,
       "report.mode": valueOf(view, "report_mode").selected_option?.value,
-      "report.time": valueOf(view, "report_time").selected_time,
+      ...(reportTime && { "report.time": reportTime }),
       "report.style": valueOf(view, "report_style").selected_option?.value,
     },
   };

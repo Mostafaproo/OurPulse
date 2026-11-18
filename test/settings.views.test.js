@@ -97,7 +97,10 @@ test("settings modal starts with the team's current values", () => {
   assert.equal(block("name").initial_value, "Frontend");
   assert.equal(block("channel").initial_conversation, "C0FRONT");
   assert.deepEqual(block("days").initial_options.map((o) => o.value), ["0", "1", "2", "3", "4"]);
-  assert.equal(block("reminder_time").initial_time, "10:00");
+  assert.equal(block("reminder_hour").initial_option.value, "10");
+  assert.equal(block("reminder_minute").initial_option.value, "00");
+  assert.equal(block("report_hour").initial_option.value, "12");
+  assert.equal(block("report_minute").initial_option.value, "00");
   assert.equal(block("follow_up").initial_option.value, "60");
   assert.equal(block("report_mode").initial_option.value, "summary");
   assert.equal(block("report_style").initial_option.value, "thread");
@@ -111,17 +114,39 @@ test("settings modal: an unusual follow-up (45) still appears as the selected op
   assert.ok(followUp.options.some((o) => o.value === "45"));
 });
 
+test("settings modal: the time is an hour list and a minutes list (00-59), so any minute can be picked", () => {
+  const view = buildTeamSettingsModal({ ...team, schedule: { ...team.schedule, time: "09:47" }, report: { ...team.report, time: "13:05" } });
+  const block = (id) => view.blocks.find((b) => b.block_id === id);
+
+  assert.equal(block("reminder_hour").label.text, "First reminder at");
+  assert.equal(block("reminder_minute").label.text, "Minutes");
+  assert.equal(block("reminder_hour").element.initial_option.text.text, "9 AM");
+  assert.equal(block("reminder_minute").element.initial_option.value, "47");
+  assert.equal(block("report_hour").element.initial_option.text.text, "1 PM");
+  assert.equal(block("report_hour").element.initial_option.value, "13"); // القيمة بنظام 24 ساعة، زي ما بنحفظ
+  assert.equal(block("report_minute").element.initial_option.value, "05");
+
+  const hours = block("reminder_hour").element.options;
+  const minutes = block("reminder_minute").element.options.map((o) => o.value);
+  assert.equal(hours.length, 24);
+  assert.equal(minutes.length, 60); // static_select حده 100 اختيار
+  assert.deepEqual([hours[0].text.text, hours[12].text.text, hours[23].text.text], ["12 AM", "12 PM", "11 PM"]);
+  assert.deepEqual([minutes[0], minutes[59]], ["00", "59"]);
+});
+
 test("reading the settings form gives $set fields with dotted paths", () => {
   const view = submitted({
     name: { value: "  Web  " },
     channel: { selected_conversation: "C0WEB" },
     days: { selected_options: [{ value: "4" }, { value: "0" }] },
     reminders_on: { selected_options: [{ value: "on" }] },
-    reminder_time: { selected_time: "09:30" },
+    reminder_hour: { selected_option: { value: "09" } },
+    reminder_minute: { selected_option: { value: "45" } },
     follow_up: { selected_option: { value: "30" } },
     report_on: { selected_options: [] },
     report_mode: { selected_option: { value: "async" } },
-    report_time: { selected_time: "11:00" },
+    report_hour: { selected_option: { value: "11" } },
+    report_minute: { selected_option: { value: "05" } },
     report_style: { selected_option: { value: "byQuestion" } },
   });
   const { fields, channelId, errors } = readTeamSettings(view);
@@ -131,13 +156,36 @@ test("reading the settings form gives $set fields with dotted paths", () => {
     name: "Web",
     "schedule.enabled": true,
     "schedule.days": [0, 4],
-    "schedule.time": "09:30",
+    "schedule.time": "09:45",
     "schedule.followUpAfterMinutes": 30,
     "report.enabled": false,
     "report.mode": "async",
-    "report.time": "11:00",
+    "report.time": "11:05",
     "report.style": "byQuestion",
   });
+});
+
+test("forms opened before the update: the old single time field still works, and no time field leaves the time unchanged", () => {
+  const base = {
+    name: { value: "Web" },
+    days: { selected_options: [{ value: "0" }] },
+    reminders_on: { selected_options: [{ value: "on" }] },
+    follow_up: { selected_option: { value: "0" } },
+    report_on: { selected_options: [] },
+    report_mode: { selected_option: { value: "summary" } },
+    report_style: { selected_option: { value: "thread" } },
+  };
+
+  // نسخة الخانة الواحدة (timepicker)
+  const oldForm = readTeamSettings(submitted({ ...base, reminder_time: { selected_time: "09:30" }, report_time: { selected_time: "12:10" } }));
+  assert.equal(oldForm.fields["schedule.time"], "09:30");
+  assert.equal(oldForm.fields["report.time"], "12:10");
+
+  // مفيش أي خانة وقت (أو خانة ساعة من غير دقايق): منغيّرش الوقت
+  const noTime = readTeamSettings(submitted({ ...base, reminder_hour: { selected_option: { value: "09" } } }));
+  assert.deepEqual(noTime.errors, {});
+  assert.equal("schedule.time" in noTime.fields, false);
+  assert.equal("report.time" in noTime.fields, false);
 });
 
 test("settings form errors: empty name, and no work days while reminders are on", () => {
@@ -145,11 +193,13 @@ test("settings form errors: empty name, and no work days while reminders are on"
     name: { value: "   " },
     days: { selected_options: [] },
     reminders_on: { selected_options: [{ value: "on" }] },
-    reminder_time: { selected_time: "10:00" },
+    reminder_hour: { selected_option: { value: "10" } },
+    reminder_minute: { selected_option: { value: "00" } },
     follow_up: { selected_option: { value: "0" } },
     report_on: { selected_options: [] },
     report_mode: { selected_option: { value: "summary" } },
-    report_time: { selected_time: "12:00" },
+    report_hour: { selected_option: { value: "12" } },
+    report_minute: { selected_option: { value: "00" } },
     report_style: { selected_option: { value: "thread" } },
   });
   const { errors } = readTeamSettings(view);

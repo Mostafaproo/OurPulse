@@ -59,4 +59,4 @@ npm run dev
 | `node --env-file=.env scripts/set-team.js <team> field=value ...` | يغيّر أي إعداد في تيم من الترمينال (من الخطوة 5 الأسهل تبويب Home). مثال: `frontend report.time=12:30 report.style=byQuestion`. الحقول المسموحة بتتطبع لو كتبت حاجة غلط |
 | `node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUp]` | يغيّر ميعاد تذكير تيم بس (من الخطوة 3). مثال: `testing 15:30 2` |
 | `node --env-file=.env scripts/reset-today.js <team>` | **للتجربة بس:** يمسح طوابير وتذكيرات وملخص النهارده للتيم، عشان تجرّب من الأول |
-| `npm test` | 109 اختبار (محتاج MongoDB شغالة، وبيستخدم databases مؤقتة بتتمسح في الآخر) |
+| `npm test` | 111 اختبار (محتاج MongoDB شغالة، وبيستخدم databases مؤقتة بتتمسح في الآخر) |
