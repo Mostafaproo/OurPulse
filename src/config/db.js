@@ -1,11 +1,11 @@
-// الاتصال بـ MongoDB (زي config/db.js في Sara7a)
+// MongoDB connection (like config/db.js in Sara7a)
 import mongoose from "mongoose";
 import { env } from "./env.js";
 
 const connectDB = async () => {
-  // لو MongoDB مش شغالة، نقف بعد 5 ثواني بدل الـ 30 الافتراضية
+  // If MongoDB isn't running, give up after 5 seconds instead of the default 30
   await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
-  // بنطبع اسم الـ database بس، مش الـ URI: الـ URI ممكن يبقى فيه باسورد (Atlas مثلاً)
+  // We print only the database name, not the URI: the URI may contain a password (Atlas, for example)
   console.log(`🍃 MongoDB connected (database: ${mongoose.connection.name})`);
 };
 

@@ -1,5 +1,5 @@
-// التذكير من أوله لآخره على MongoDB حقيقي (database مؤقتة بتتمسح في الآخر)، و Slack مزيف، وساعة مزيفة.
-// محتاج MongoDB شغال على 127.0.0.1:27017
+// Reminders end to end on a real MongoDB (a temporary database, dropped at the end), a fake Slack and a fake clock.
+// Needs MongoDB running on 127.0.0.1:27017
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -44,7 +44,7 @@ beforeEach(async () => {
   frontend = await findTeamByKey("frontend");
 });
 
-/** Slack مزيف: بيسجل كل call. failFor = users الـ DM بتاعهم بيفشل */
+/** A fake Slack: records every call. failFor = users whose DM fails */
 function fakeClient({ failFor = [] } = {}) {
   const calls = [];
   let ts = 1;
@@ -94,10 +94,10 @@ test("10:00: a reminder DM with a button, only to members who have not written",
 
 test("no duplicates: the next minutes, a restart, or two ticks at the same time", async () => {
   const client = fakeClient();
-  await Promise.all([tick(client, "10:00"), tick(client, "10:00")]); // زي نسختين من البوت
+  await Promise.all([tick(client, "10:00"), tick(client, "10:00")]); // like two copies of the bot
   await tick(client, "10:01");
   await tick(client, "10:30");
-  assert.equal(client.dms().length, 3); // ALICE و BOB و CAROL، مرة واحدة بس
+  assert.equal(client.dms().length, 3); // ALICE, BOB and CAROL, once each
 });
 
 test("follow-up after an hour, only to whoever still has not written", async () => {
@@ -111,7 +111,7 @@ test("follow-up after an hour, only to whoever still has not written", async () 
   assert.deepEqual(followUps.map((d) => d.channel).sort(), [BOB, CAROL]);
   assert.match(followUps[0].text, /Still waiting/);
 
-  assert.equal(await tick(client, "11:30"), 0); // التاني مرة واحدة بس
+  assert.equal(await tick(client, "11:30"), 0); // the second one only once
 });
 
 test("nothing on Friday, after 13:00, or for a team with reminders off", async () => {
@@ -151,7 +151,7 @@ test("the button opens today's standup form", async () => {
 
 test("after writing the standup, the reminder loses its button and says ✅ (once)", async () => {
   const client = fakeClient();
-  const today = dayIn(frontend.timezone); // onStandupSubmit بيستخدم الساعة الحقيقية
+  const today = dayIn(frontend.timezone); // onStandupSubmit uses the real clock
   await sendReminder({ client, logger: quietLogger, team: frontend, userId: ALICE, day: today, kind: "first" });
 
   const form = buildStandupModal(frontend, null);
@@ -168,17 +168,17 @@ test("after writing the standup, the reminder loses its button and says ✅ (onc
   const closed = client.calls.find((c) => c.method === "chat.update" && c.args.channel === `D${ALICE}`)?.args;
   assert.ok(closed, "reminder DM should be updated");
   assert.match(closed.text, /✅/);
-  assert.match(closed.text, /posted with the 12:00 report/); // Frontend على وضع summary (الافتراضي)
+  assert.match(closed.text, /posted with the 12:00 report/); // Frontend is in summary mode (the default)
   assert.equal(closed.blocks.some((b) => b.type === "actions"), false);
   assert.equal((await ReminderModel.findOne({ userId: ALICE }).lean()).status, "answered");
 
-  await submit(); // عدّل الطابور: رسالة التذكير متتعدلش تاني
+  await submit(); // edited the standup: the reminder message isn't updated again
   const reminderUpdates = client.calls.filter((c) => c.method === "chat.update" && c.args.channel === `D${ALICE}`);
   assert.equal(reminderUpdates.length, 1);
 });
 
 test("/ourpulse remind: missing members only, once a day each", async () => {
-  // مين يقدر يستخدمه (الأدمن والـ lead) بيتختبر في settings.flow.test.js (teamManagerOnly)
+  // Who can use it (admins and the lead) is tested in settings.flow.test.js (teamManagerOnly)
   const replies = [];
   const respond = async (text) => replies.push(text);
   const command = { user_id: ALICE };
@@ -200,7 +200,7 @@ test("a manual reminder counts as the first one", async () => {
   const client = fakeClient();
   await sendReminder({ client, logger: quietLogger, team: frontend, userId: ALICE, day: MONDAY, kind: "manual", now: cairo(MONDAY, "09:30") });
 
-  await tick(client, "10:00"); // ALICE اتفكّر يدوي الساعة 9:30: مياخدش "first" كمان
+  await tick(client, "10:00"); // ALICE was reminded manually at 9:30: no "first" on top of that
   const toAlice = client.dms().filter((d) => d.channel === ALICE);
   assert.equal(toAlice.length, 1);
 });

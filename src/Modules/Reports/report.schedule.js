@@ -1,17 +1,17 @@
-// مواعيد الملخص: functions عادية (من غير database ولا Slack)، فسهل نختبرها بأي وقت نختاره
+// Report timing: plain functions (no database, no Slack), so they're easy to test at any time we pick
 import { DEFAULT_REPORT } from "../../config/defaults.js";
 import { dayIn, localTime } from "../../Utils/day.js";
 import { scheduleOf, toMinutes, MAX_LATE_MINUTES } from "../Reminders/reminder.schedule.js";
 
-/** إعدادات الملخص بتاعة التيم. تيم قديم ملوش report ← الافتراضي (schema-on-read) */
+/** The team's report settings. An old team without report → the default (schema-on-read) */
 export function reportOf(team) {
   return { ...DEFAULT_REPORT, ...(team.report ?? {}) };
 }
 
 /**
- * الملخص المفروض يتنشر دلوقتي؟
- * يوم شغل (نفس أيام التذكير)، والساعة عدّت ميعاد الملخص بأقل من ساعتين
- * (لو البوت كان واقف وقت الملخص، ينشره أول ما يرجع، زي التذكير بالظبط)
+ * Should the report be posted now?
+ * A workday (same days as reminders), and the clock is past the report time by less than two hours
+ * (if the bot was down at report time, it posts it as soon as it's back, just like reminders)
  */
 export function reportState(team, now = new Date()) {
   const report = reportOf(team);

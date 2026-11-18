@@ -1,4 +1,4 @@
-// اختبارات الفورمز ورسالة الطابور (standup.views.js): functions عادية، من غير Slack ولا database
+// Tests for the forms and the standup message (standup.views.js): plain functions, no Slack, no database
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -14,7 +14,7 @@ import { DEFAULT_TEAMS } from "../src/config/defaults.js";
 const team = { _id: "665f00000000000000000001", ...DEFAULT_TEAMS[2], timezone: "Africa/Cairo", members: [] };
 const now = new Date("2026-11-16T08:00:00Z");
 
-// شكل view.state.values اللي Slack بيبعته وقت الـ submit
+// The shape of view.state.values that Slack sends on submit
 const stateFor = (answers) => ({
   state: { values: Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, { answer: { value } }])) },
 });
@@ -54,7 +54,7 @@ test("editing: the modal is pre-filled with today's answers", () => {
   const byKey = Object.fromEntries(view.blocks.filter((b) => b.type === "input").map((b) => [b.block_id, b.element]));
   assert.equal(byKey.yesterday.initial_value, "login API");
   assert.equal("initial_value" in byKey.today, false);
-  assert.equal("initial_value" in byKey.blockers, false); // إجابة فاضية = مفيش initial_value
+  assert.equal("initial_value" in byKey.blockers, false); // an empty answer = no initial_value
   assert.equal(view.title.text, "Edit standup");
 });
 
@@ -100,7 +100,7 @@ test("message: escapes user text, marks blockers, hides empty answers", () => {
   const quiet = { ...standup, answers: standup.answers.map((a) => (a.questionKey === "blockers" ? { ...a, text: "" } : a)) };
   const quietMessage = buildStandupMessage({ team, standup: quiet, author: { name: "Mostafa" } });
   assert.equal(quietMessage.blocks.filter((b) => b.type === "section").length, 2);
-  assert.equal(quietMessage.blocks[0].elements.length, 1); // مفيش صورة ← مفيش image element
+  assert.equal(quietMessage.blocks[0].elements.length, 1); // no avatar → no image element
 });
 
 test("message: edited marker, and every section stays within Slack's 3000 limit", () => {

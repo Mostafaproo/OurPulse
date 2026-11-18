@@ -1,14 +1,34 @@
-# إعدادات الـ Slack App كلها. بتتلصق في api.slack.com/apps → Create New App → From a manifest
-# وأي تعديل بعد كده: صفحة App Manifest (ولو الـ scopes أو الـ events اتغيرت ممكن يطلب Reinstall)
+# All the Slack app settings. Paste it in api.slack.com/apps → Create New App → From a manifest
+# Any later change: the App Manifest page (if the scopes or events changed, it may ask you to Reinstall)
 display_information:
   name: OurPulse
   description: Daily standup for the Our Education team
+  # Shows on the app's detail page in Slack (175 to 4000 characters)
+  long_description: |
+    OurPulse runs your team's daily standup right inside Slack, so everyone knows what the team is working on without a meeting.
+
+    How it works
+    • On workdays, OurPulse sends each team member a private reminder at the team's time, with a "Write standup" button. Anyone who hasn't written yet gets a second reminder later.
+    • Type /ourpulse to write your standup and answer your team's questions (by default: what you did yesterday, what you'll do today, and whether anything is blocking you). You can edit it any time that day.
+    • At the report time, OurPulse posts the daily report in the team channel: how many people posted, who needs help, and who hasn't posted yet. Late standups update the same report.
+
+    Settings, right in Slack
+    • Open the OurPulse Home tab (or type /ourpulse settings) to manage your team: workdays, reminder and report times, questions, members and leads.
+    • Each team has its own channel, questions and schedule.
+    • Pick the report style: standups as replies in a thread, grouped by person, or grouped by question. Or post each standup as soon as it's written.
+    • Workspace admins manage every team; team leads manage their own team.
+
+    Commands
+    • /ourpulse: write today's standup (or edit it)
+    • /ourpulse join: join another team
+    • /ourpulse settings: open the Home tab
+    • /ourpulse help: see all commands
 features:
   bot_user:
     display_name: OurPulse
     always_online: true
   app_home:
-    home_tab_enabled: true # الخطوة 5: صفحة الإعدادات
+    home_tab_enabled: true # Step 5: the settings page
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   slash_commands:
@@ -26,7 +46,7 @@ oauth_config:
 settings:
   event_subscriptions:
     bot_events:
-      - app_home_opened # الخطوة 5: حد فتح صفحة البوت
+      - app_home_opened # Step 5: someone opened the bot's page
   interactivity:
     is_enabled: true
   socket_mode_enabled: true

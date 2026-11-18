@@ -1,9 +1,9 @@
-// كل الكلام مع الـ database عن الملخصات
+// All the database work for reports
 import ReportModel from "../../Database/Models/report.model.js";
 
 /**
- * "نحجز" ملخص النهارده قبل ما ننشره. لو اتحجز قبل كده، الـ unique index بيرفض (11000) ونرجّع null.
- * نفس فكرة claimReminder: اللي يحجز الأول هو اللي ينشر
+ * "Claims" today's report before posting it. If it was already claimed, the unique index rejects it (11000) and we return null.
+ * Same idea as claimReminder: whoever claims first is the one who posts
  */
 export const claimReport = async ({ team, day }) => {
   try {

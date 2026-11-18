@@ -1,19 +1,19 @@
-// اختبارات الـ Utils: التاريخ بتوقيت التيم، ونصوص Slack
+// Tests for Utils: dates in the team's timezone, and Slack text
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dayIn, dayLabel, isValidTimeZone, localTime } from "../src/Utils/day.js";
 import { escapeMrkdwn, limitText, cmd } from "../src/Utils/slackText.js";
 
 test("dayIn uses the team timezone, not UTC", () => {
-  // 10:30 بالليل UTC يوم 15 = 12:30 بعد نص الليل في القاهرة يوم 16 (الشتا: UTC+2)
+  // 10:30 PM UTC on the 15th = 12:30 AM in Cairo on the 16th (winter: UTC+2)
   const lateNight = new Date("2026-11-15T22:30:00Z");
   assert.equal(lateNight.toISOString().slice(0, 10), "2026-11-15");
   assert.equal(dayIn("Africa/Cairo", lateNight), "2026-11-16");
 });
 
 test("dayIn follows Egypt summer time (UTC+3)", () => {
-  assert.equal(dayIn("Africa/Cairo", new Date("2026-07-01T20:30:00Z")), "2026-07-01"); // 11:30 بالليل
-  assert.equal(dayIn("Africa/Cairo", new Date("2026-07-01T21:30:00Z")), "2026-07-02"); // 12:30 بعد نص الليل
+  assert.equal(dayIn("Africa/Cairo", new Date("2026-07-01T20:30:00Z")), "2026-07-01"); // 11:30 PM
+  assert.equal(dayIn("Africa/Cairo", new Date("2026-07-01T21:30:00Z")), "2026-07-02"); // 12:30 AM
 });
 
 test("dayLabel is a readable English date", () => {

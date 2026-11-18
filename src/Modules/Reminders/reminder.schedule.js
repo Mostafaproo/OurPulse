@@ -1,34 +1,34 @@
-// حسابات المواعيد: functions عادية (من غير database ولا Slack)، فسهل نختبرها بأي وقت نختاره
+// Schedule math: plain functions (no database, no Slack), so they're easy to test at any time we pick
 import { DEFAULT_SCHEDULE } from "../../config/defaults.js";
 import { dayIn, localTime, WEEKDAY_NAMES } from "../../Utils/day.js";
 
-// لو البوت كان واقف وقت التذكير: يبعته متأخر لحد ساعتين بس. بعد كده ملوش لازمة
+// If the bot was down at reminder time: send it late, but only up to two hours. After that it's pointless
 export const MAX_LATE_MINUTES = 120;
 
-/** مواعيد التيم. تيم قديم ملوش schedule ← الافتراضي (schema-on-read، الدرس 25) */
+/** The team's schedule. An old team without a schedule → the default (schema-on-read, lesson 25) */
 export function scheduleOf(team) {
   return { ...DEFAULT_SCHEDULE, ...(team.schedule ?? {}) };
 }
 
-/** "10:30" ← 630 (دقيقة من نص الليل) */
+/** "10:30" → 630 (minutes since midnight) */
 export function toMinutes(hhmm) {
   const [hours, minutes] = hhmm.split(":").map(Number);
   return hours * 60 + minutes;
 }
 
 /**
- * التيم فين دلوقتي من مواعيده؟
- * - day: "النهارده" بتوقيت التيم
- * - workday: النهارده يوم شغل والتذكير شغال؟
- * - sinceStart: عدّى كام دقيقة على ميعاد التذكير الأول (بالسالب = لسه مجاش)
- * - active: إحنا جوه الفترة اللي ممكن يتبعت فيها أي تذكير؟ (من الميعاد لحد آخر تذكير تاني ممكن)
+ * Where is the team in its schedule right now?
+ * - day: "today" in the team's timezone
+ * - workday: is today a workday with reminders on?
+ * - sinceStart: minutes since the first reminder time (negative = not yet)
+ * - active: are we inside the window when any reminder can be sent? (from the set time to the latest possible second reminder)
  */
 export function scheduleState(team, now = new Date()) {
   const schedule = scheduleOf(team);
   const { weekday, minutes } = localTime(team.timezone, now);
   const workday = schedule.enabled && schedule.days.includes(weekday);
   const sinceStart = minutes - toMinutes(schedule.time);
-  // آخر دقيقة ممكن يتبعت فيها حاجة: 10:00 + 60 + 120 = 13:00. بعدها مفيش لازمة نسأل الـ database
+  // The last minute anything can be sent: 10:00 + 60 + 120 = 13:00. After that there's no need to ask the database
   const windowEnd = schedule.followUpAfterMinutes + MAX_LATE_MINUTES;
   return {
     day: dayIn(team.timezone, now),
@@ -40,20 +40,20 @@ export function scheduleState(team, now = new Date()) {
 }
 
 /**
- * أنهي تذكير المفروض يروح للشخص ده دلوقتي؟ "first" أو "followUp" أو null.
- * firstSentAt و followUpSentAt = إمتى اتبعتوله النهارده (أو undefined)
+ * Which reminder should this person get now? "first", "followUp" or null.
+ * firstSentAt and followUpSentAt = when each was sent to them today (or undefined)
  */
 export function nextReminderKind({ state, firstSentAt, followUpSentAt, now = new Date() }) {
   const { workday, sinceStart, schedule } = state;
   if (!workday || sinceStart < 0) return null;
 
-  // 1) التذكير الأول: من الميعاد، ولحد ساعتين بعده
+  // 1) First reminder: from the set time, up to two hours after it
   if (!firstSentAt) {
     return sinceStart < MAX_LATE_MINUTES ? "first" : null;
   }
 
-  // 2) التذكير التاني: بعد followUpAfterMinutes من التذكير الأول **الفعلي**
-  //    (مش من الميعاد: لو الأول اتأخر بسبب restart، التاني ميجيش وراه على طول)
+  // 2) Second reminder: followUpAfterMinutes after the **actual** first reminder
+  //    (not after the set time: if the first one was late because of a restart, the second won't follow right behind it)
   const wait = schedule.followUpAfterMinutes;
   if (wait > 0 && !followUpSentAt) {
     const waitedEnough = now - firstSentAt >= wait * 60_000;

@@ -1,5 +1,5 @@
-// الإعدادات من Slack (الخطوة 5) على MongoDB حقيقي (database مؤقتة بتتمسح في الآخر)، و Slack مزيف.
-// محتاج MongoDB شغال على 127.0.0.1:27017
+// Settings from Slack (step 5) on a real MongoDB (a temporary database, dropped at the end) and a fake Slack.
+// Needs MongoDB running on 127.0.0.1:27017
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -47,7 +47,7 @@ beforeEach(async () => {
   await TeamModel.updateOne({ key: "frontend" }, { $set: { members: [LEAD, MEMBER], leads: [LEAD], channelId: "C0FRONT" } });
 });
 
-/** Slack مزيف: ADMIN بس أدمن. failFor = channels البوت مش فيها */
+/** A fake Slack: only ADMIN is an admin. failFor = channels the bot isn't in */
 function fakeClient({ failFor = [] } = {}) {
   const calls = [];
   let ts = 1;
@@ -78,7 +78,7 @@ function fakeClient({ failFor = [] } = {}) {
 const click = (handler, { client, userId, value }) =>
   handler({ ack: async () => {}, body: { user: { id: userId }, trigger_id: "trig" }, action: { value }, client, logger: quietLogger });
 
-/** يعمل submit لفورم: ترجّع اللي اتبعت لـ ack */
+/** Submits a form: returns what was passed to ack */
 async function submit(handler, { client, userId, view }) {
   const acks = [];
   await handler({ ack: async (response) => acks.push(response), body: { user: { id: userId } }, view, client, logger: quietLogger });
@@ -90,7 +90,7 @@ const withValues = (view, values) => ({
   state: { values: Object.fromEntries(Object.entries(values).map(([block, value]) => [block, { value }])) },
 });
 
-/** الفورم بتاع الإعدادات بعد ما حد غيّر فيه (القيم الباقية زي ما هي) */
+/** The settings form after someone changed it (the other values stay as they are) */
 function settingsSubmission(team, changes = {}) {
   return withValues(buildTeamSettingsModal(team), {
     name: { value: team.name },
@@ -110,7 +110,7 @@ function settingsSubmission(team, changes = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// صفحة Home
+// The Home tab
 // ---------------------------------------------------------------------------
 
 test("home: a member sees their team and today's status, but nothing to manage", async () => {
@@ -134,10 +134,10 @@ test("home: a lead manages only their team; an admin manages every team", async 
   const [lead, admin] = client.published().map((p) => JSON.stringify(p.view));
 
   assert.match(lead, /ourpulse_team_settings/);
-  assert.equal((lead.match(/ourpulse_team_settings/g) ?? []).length, 1); // Frontend بس
+  assert.equal((lead.match(/ourpulse_team_settings/g) ?? []).length, 1); // Frontend only
   assert.doesNotMatch(lead, /ourpulse_team_delete|ourpulse_team_create/);
 
-  assert.equal((admin.match(/ourpulse_team_settings/g) ?? []).length, 3); // التيمات التلاتة
+  assert.equal((admin.match(/ourpulse_team_settings/g) ?? []).length, 3); // all three teams
   assert.match(admin, /ourpulse_team_delete/);
   assert.match(admin, /ourpulse_team_create/);
 });
@@ -158,7 +158,7 @@ test("join from Home: only the teams you're not in", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// الصلاحيات
+// Permissions
 // ---------------------------------------------------------------------------
 
 test("buttons check permissions on the server: a plain member gets a notice, the lead gets the form", async () => {
@@ -166,14 +166,14 @@ test("buttons check permissions on the server: a plain member gets a notice, the
   const client = fakeClient();
 
   await click(openTeamSettings, { client, userId: MEMBER, value: String(frontend._id) });
-  assert.equal(client.opened()[0].callback_id, undefined); // notice، مش فورم
+  assert.equal(client.opened()[0].callback_id, undefined); // a notice, not a form
   assert.match(JSON.stringify(client.opened()[0]), /Only workspace admins and \*Frontend\* team leads/);
 
   await click(openTeamSettings, { client, userId: LEAD, value: String(frontend._id) });
   assert.equal(client.opened()[1].callback_id, VIEWS.settings);
 
   const backend = await findTeamByKey("backend");
-  await click(openTeamSettings, { client, userId: LEAD, value: String(backend._id) }); // تيم مش بتاعه
+  await click(openTeamSettings, { client, userId: LEAD, value: String(backend._id) }); // not their team
   assert.equal(client.opened()[2].callback_id, undefined);
 });
 
@@ -194,11 +194,11 @@ test("teamManagerOnly: admins and the team's leads pass, everyone else stops", a
   assert.equal(otherTeam.reached, false);
   assert.match(otherTeam.replies[0], /Only workspace admins and \*Backend\* team leads/);
   assert.equal((await run(MEMBER, ["frontend"])).reached, false);
-  assert.equal((await run(MEMBER, [])).reached, true); // من غير تيم: الـ controller بيرد بالاختيارات
+  assert.equal((await run(MEMBER, [])).reached, true); // no team: the controller replies with the choices
 });
 
 // ---------------------------------------------------------------------------
-// الفورمز
+// Forms
 // ---------------------------------------------------------------------------
 
 test("settings: saved with dotted paths, the new channel is tested first, and Home refreshes", async () => {
@@ -208,22 +208,22 @@ test("settings: saved with dotted paths, the new channel is tested first, and Ho
     name: { value: "Web" },
     channel: { selected_conversation: "C0WEB" },
     reminder_hour: { selected_option: { value: "09" } },
-    reminder_minute: { selected_option: { value: "35" } }, // أي دقيقة
-    report_minute: { selected_option: { value: "15" } }, // الساعة زي ما هي (12)، والدقايق بس اتغيرت
+    reminder_minute: { selected_option: { value: "35" } }, // any minute
+    report_minute: { selected_option: { value: "15" } }, // the hour stays (12); only the minutes changed
 
     report_style: { selected_option: { value: "byQuestion" } },
   });
 
-  assert.equal(await submit(onTeamSettingsSubmit, { client, userId: LEAD, view }), undefined); // ack() = اقفل
+  assert.equal(await submit(onTeamSettingsSubmit, { client, userId: LEAD, view }), undefined); // ack() = close
 
   const saved = await findTeamByKey("frontend");
   assert.equal(saved.name, "Web");
   assert.equal(saved.channelId, "C0WEB");
   assert.equal(saved.schedule.time, "09:35");
   assert.equal(saved.report.time, "12:15");
-  assert.deepEqual(saved.schedule.days, [0, 1, 2, 3, 4]); // اللي متغيرش فضل زي ما هو
+  assert.deepEqual(saved.schedule.days, [0, 1, 2, 3, 4]); // what didn't change stayed the same
   assert.equal(saved.report.style, "byQuestion");
-  assert.equal(client.posts()[0].channel, "C0WEB"); // ✅ اتكتب في الـ channel الجديدة
+  assert.equal(client.posts()[0].channel, "C0WEB"); // ✅ posted in the new channel
   assert.equal(client.published()[0].user_id, LEAD);
 });
 
@@ -264,7 +264,7 @@ test("questions: edit, remove and add are saved, and old keys are kept", async (
 
 test("members: a lead can change members but not leads; an admin can change both", async () => {
   const frontend = await findTeamByKey("frontend");
-  // حتى لو الفورم فيه خانة leads (اتعملت للأدمن)، الـ lead ميقدرش يغيّرها
+  // Even if the form has a leads field (built for an admin), a lead can't change it
   const view = withValues(buildMembersModal(frontend, { canEditLeads: true }), {
     members: { selected_users: [LEAD, MEMBER, "U0NEW"] },
     leads: { selected_users: [MEMBER] },

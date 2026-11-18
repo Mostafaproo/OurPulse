@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- OurPulse app icon: a chat bubble (the daily standup) with a heartbeat line (the team's pulse) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#0D9488"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="300" cy="220" r="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed square: Slack rounds the corners itself -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+
+  <!-- Chat bubble with a tail at the bottom left -->
+  <rect x="192" y="232" width="640" height="460" rx="130" fill="#FFFFFF"/>
+  <path d="M290 620 C 300 720, 270 770, 228 800 C 330 800, 410 760, 470 680 Z" fill="#FFFFFF"/>
+
+  <!-- Heartbeat line -->
+  <polyline points="282,462 405,462 452,342 522,590 572,410 602,462 660,462"
+            fill="none" stroke="url(#bg)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- "Live" dot at the end of the line -->
+  <circle cx="750" cy="462" r="38" fill="#0D9488"/>
+</svg>

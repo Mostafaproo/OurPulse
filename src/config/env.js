@@ -1,4 +1,4 @@
-// بيقرا الـ env مرة واحدة ويتأكد إنها سليمة قبل ما أي حاجة تشتغل (fail fast)
+// Reads the env once and checks it's valid before anything starts (fail fast)
 
 function required(name, prefix) {
   const value = process.env[name]?.trim();
@@ -17,8 +17,8 @@ if (!LOG_LEVELS.includes(logLevel)) {
   throw new Error(`LOG_LEVEL must be one of: ${LOG_LEVELS.join(", ")}`);
 }
 
-// 127.0.0.1 مش localhost: من Node 17، localhost ممكن يتحول لـ ::1 (IPv6)،
-// و MongoDB على الجهاز ده بيسمع على 127.0.0.1 بس
+// 127.0.0.1, not localhost: since Node 17, localhost may resolve to ::1 (IPv6),
+// and MongoDB on this machine listens on 127.0.0.1 only
 const DEFAULT_MONGODB_URI = "mongodb://127.0.0.1:27017/ourpulse";
 const mongoUri = process.env.MONGODB_URI?.trim() || DEFAULT_MONGODB_URI;
 if (!/^mongodb(\+srv)?:\/\//.test(mongoUri)) {

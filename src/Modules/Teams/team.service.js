@@ -1,4 +1,4 @@
-// كل الكلام مع الـ database عن التيمات هنا (الـ controllers مبتلمسش الـ model مباشرة)
+// All the database work for teams lives here (controllers never touch the model directly)
 import mongoose from "mongoose";
 import TeamModel from "../../Database/Models/team.model.js";
 import StandupModel from "../../Database/Models/standup.model.js";
@@ -6,7 +6,7 @@ import ReminderModel from "../../Database/Models/reminder.model.js";
 import ReportModel from "../../Database/Models/report.model.js";
 import { DEFAULT_SCHEDULE, DEFAULT_REPORT } from "../../config/defaults.js";
 
-// lean() = يرجّع object عادي مش Mongoose document: أخف وأسرع، وإحنا مش محتاجين save() عليه
+// lean() = returns a plain object, not a Mongoose document: lighter and faster, and we don't need save() on it
 export const listTeams = () => TeamModel.find().sort({ name: 1 }).lean();
 
 export const findTeamById = (id) => {
@@ -16,13 +16,13 @@ export const findTeamById = (id) => {
 
 export const findTeamByKey = (key) => TeamModel.findOne({ key: String(key).toLowerCase() }).lean();
 
-/** يضيف المستخدم للتيم. $addToSet = يضيفه بس لو مش موجود (مفيش تكرار حتى لو اتنادت مرتين) */
+/** Adds the user to the team. $addToSet = adds only if not already there (no duplicates even if called twice) */
 export const addMember = (teamId, userId) => {
   if (!mongoose.isValidObjectId(teamId)) return null;
   return TeamModel.findByIdAndUpdate(
     teamId,
     { $addToSet: { members: userId } },
-    { returnDocument: "after" }, // في Mongoose 9 الـ option القديم new: true بقى deprecated
+    { returnDocument: "after" }, // in Mongoose 9 the old new: true option is deprecated
   ).lean();
 };
 
@@ -30,20 +30,20 @@ export const linkChannel = (teamId, channelId) =>
   TeamModel.findByIdAndUpdate(teamId, { $set: { channelId } }, { returnDocument: "after" }).lean();
 
 /**
- * يعدّل حقول في التيم (من فورمز الخطوة 5). fields = { name, "schedule.time": "10:00", ... }
- * runValidators: نفس قواعد الـ model (الساعة، والـ enum، وعدد الأسئلة) بتتشيّك على التعديل
+ * Updates fields on the team (from the step 5 forms). fields = { name, "schedule.time": "10:00", ... }
+ * runValidators: the model's rules (the time format, the enums, the number of questions) are checked on the update
  */
 export const updateTeam = (teamId, fields) => {
   if (!mongoose.isValidObjectId(teamId)) return null;
   return TeamModel.findByIdAndUpdate(teamId, { $set: fields }, { returnDocument: "after", runValidators: true }).lean();
 };
 
-/** تيم جديد (create بيشغّل الـ validators والـ defaults). toObject = نفس شكل lean() */
+/** A new team (create runs the validators and defaults). toObject = the same shape as lean() */
 export const createTeam = async (data) => (await TeamModel.create(data)).toObject();
 
 /**
- * يمسح التيم وكل حاجة بتاعته: الطوابير والتذكيرات والملخصات.
- * بيرجّع عدد اللي اتمسح من كل نوع (للرسالة اللي بتقول للأدمن اتمسح إيه)
+ * Deletes the team and everything that belongs to it: standups, reminders and reports.
+ * Returns how many of each were deleted (for the message telling the admin what was deleted)
  */
 export const deleteTeamWithData = async (teamId) => {
   const [team, standups, reminders, reports] = await Promise.all([
@@ -61,9 +61,9 @@ export const deleteTeamWithData = async (teamId) => {
 };
 
 /**
- * "migration" صغير: التيمات القديمة ملهاش الإعدادات اللي اتضافت بعدها في الـ database
- * (schedule من الخطوة 3، و report من الخطوة 4، و leads من الخطوة 5).
- * نحطلها الافتراضي، ونسيب أي تيم عنده إعدادات زي ما هو. بيرجّع عدد التيمات اللي اتعدلت في كل واحدة
+ * A small "migration": old teams in the database don't have the settings that were added later
+ * (schedule from step 3, report from step 4, and leads from step 5).
+ * We give them the defaults and leave any team that has settings as it is. Returns how many teams were updated for each one
  */
 export const backfillTeamSettings = async () => {
   const schedule = await TeamModel.updateMany(
@@ -75,7 +75,7 @@ export const backfillTeamSettings = async () => {
   return { schedule: schedule.modifiedCount, report: report.modifiedCount, leads: leads.modifiedCount };
 };
 
-/** يعمل التيمات اللي مش موجودة بس. أي تيم موجود مبيتلمسش (عشان تعديلاتك عليه متضيعش) */
+/** Creates only the teams that don't exist. Existing teams are never touched (so your changes to them aren't lost) */
 export const seedTeams = async (teams) => {
   const created = [];
   for (const team of teams) {

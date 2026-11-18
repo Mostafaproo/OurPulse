@@ -1,4 +1,4 @@
-// bootstrap (زي app.controller.js في Sara7a): يوصل الـ database، ويركّب الـ routes، ويحط الـ global error handler
+// bootstrap (like app.controller.js in Sara7a): connects the database, mounts the routes, and sets the global error handler
 import connectDB from "./config/db.js";
 import { mountRouters } from "./Utils/slackRouter.js";
 import ourPulseRouter from "./Modules/OurPulse/ourpulse.route.js";
@@ -9,14 +9,14 @@ import reportRouter from "./Modules/Reports/report.route.js";
 import settingsRouter from "./Modules/Settings/settings.route.js";
 
 const bootstrap = async (app) => {
-  // الـ database الأول: لو مش شغالة، مفيش لازمة نستقبل أوامر مش هنعرف نحفظها
+  // Database first: if it's down, there's no point accepting commands we can't save
   await connectDB();
 
-  // زي app.use("/api/auth", authRouter) في Sara7a: كل الأوامر تحت /ourpulse،
-  // وكل router بيضيف أوامره وفورمزه وزرايره و events بتاعته
+  // Like app.use("/api/auth", authRouter) in Sara7a: all commands live under /ourpulse,
+  // and each router adds its own commands, forms, buttons and events
   mountRouters(app, "/ourpulse", [ourPulseRouter, teamRouter, standupRouter, reminderRouter, reportRouter, settingsRouter]);
 
-  // global error handler: أي error يطلع من فورم أو زرار ومحدش مسكه بيوصل هنا
+  // Global error handler: any error from a form or a button that nobody caught ends up here
   app.error(async (error) => {
     console.error("Global Error Handler:", error.code ?? "", error.original ?? error);
   });

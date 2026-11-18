@@ -1,8 +1,8 @@
-// المنبّه: كل دقيقة بيشغّل كل الشغل اللي ليه ميعاد (التذكير والملخص)، واحد ورا التاني
+// The scheduler: every minute it runs all the timed jobs (reminders and reports), one after the other
 import cron from "node-cron";
 
 export const startScheduler = ({ client, logger, jobs }) =>
-  // "* * * * *" = كل دقيقة (في الثانية 0)
+  // "* * * * *" = every minute (at second 0)
   cron.schedule(
     "* * * * *",
     async () => {
@@ -10,13 +10,13 @@ export const startScheduler = ({ client, logger, jobs }) =>
         try {
           await job({ client, logger });
         } catch (err) {
-          // job وقعت؟ الباقي يكمّل، والدقيقة الجاية هتحاول تاني
+          // A job crashed? The rest carry on, and the next minute will try again
           logger.error(`Scheduled job ${job.name} failed:`, err);
         }
       }
     },
     {
       name: "ourpulse-scheduler",
-      noOverlap: true, // لو دقيقة خدت وقت أطول من دقيقة، اللي بعدها متبدأش فوقها
+      noOverlap: true, // if one run takes longer than a minute, the next one doesn't start on top of it
     },
   );

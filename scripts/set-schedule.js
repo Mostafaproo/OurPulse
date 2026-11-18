@@ -1,8 +1,8 @@
-// أداة للتجربة: تغيّر ميعاد التذكير لتيم من غير Compass (لحد ما نعمل الإعدادات من Slack في الخطوة 5)
+// Testing tool: changes a team's reminder time without Compass (until we build settings in Slack in step 5)
 //
-// الاستخدام:  node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUpMinutes]
-// مثال:       node --env-file=.env scripts/set-schedule.js testing 15:30 2
-// ترجّعه:     node --env-file=.env scripts/set-schedule.js testing 10:00 60
+// Usage:   node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUpMinutes]
+// Example: node --env-file=.env scripts/set-schedule.js testing 15:30 2
+// Undo:    node --env-file=.env scripts/set-schedule.js testing 10:00 60
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import TeamModel from "../src/Database/Models/team.model.js";
 import { scheduleOf } from "../src/Modules/Reminders/reminder.schedule.js";
@@ -18,7 +18,7 @@ try {
   const update = { "schedule.time": time };
   if (followUp !== undefined) update["schedule.followUpAfterMinutes"] = Number(followUp);
 
-  // runValidators: عشان "9:5" أو "25:00" يترفضوا بنفس قواعد الـ model
+  // runValidators: so "9:5" or "25:00" are rejected by the same rules as the model
   const team = await TeamModel.findOneAndUpdate(
     { key: key.toLowerCase() },
     { $set: update },

@@ -32,6 +32,8 @@ npm run dev
 7. أي حد يكتب `/ourpulse` ويكتب الحالة بتاعه
 8. الإعدادات (المواعيد، والأسئلة، والأعضاء، والـ leads، وتيمات جديدة): **Apps ← OurPulse ← تبويب Home**، أو `/ourpulse settings`
 
+> **الأيقونة:** Slack مش بياخدها من الـ manifest، بتترفع بإيدك: **Basic Information** ← **Display Information** ← **App icon** ← ارفع [`slack/icon.png`](slack/icon.png) ← **Save Changes**. (المصدر [`slack/icon.svg`](slack/icon.svg) لو حبيت تعدّل فيها.)
+
 > **لو الـ App معمول قبل الخطوة 5:** حدّث الـ manifest (**App Manifest** ← الصق `slack/manifest.yml` ← **Save**، ولو Slack طلب **Reinstall** اعمله)، عشان تبويب Home و event `app_home_opened` يشتغلوا.
 
 ## أوامر Slack

@@ -1,4 +1,4 @@
-// الإعدادات من Slack (الخطوة 5): صفحة Home، والزراير اللي فيها، والفورمز
+// Settings from Slack (step 5): the Home tab, its buttons, and the forms
 import {
   listTeams,
   findTeamById,
@@ -31,10 +31,10 @@ const CHANNEL_HELP = "Add the bot to that channel first (type /invite @OurPulse 
 const SOMETHING_WRONG = "Something went wrong 😕 Nothing was saved. Please try again.";
 
 // ---------------------------------------------------------------------------
-// 1) صفحة Home
+// 1) The Home tab
 // ---------------------------------------------------------------------------
 
-/** يبني صفحة Home للشخص ده وينشرها (views.publish). كل شخص بيشوف صفحة على مقاسه */
+/** Builds the Home tab for this person and publishes it (views.publish). Each person sees a page made for them */
 export const publishHome = async (client, userId) => {
   const teams = await listTeams();
   const { isAdmin } = await getProfile(client, userId);
@@ -53,9 +53,9 @@ export const publishHome = async (client, userId) => {
   await client.views.publish({ user_id: userId, view });
 };
 
-/** Slack بيبعت app_home_opened لما حد يفتح صفحة البوت (تاب Home أو تاب Messages) */
+/** Slack sends app_home_opened when someone opens the bot's page (the Home tab or the Messages tab) */
 export const onHomeOpened = async ({ event, client, logger }) => {
-  if (event.tab !== "home") return; // تاب Messages: مفيش حاجة نعرضها
+  if (event.tab !== "home") return; // Messages tab: nothing to show
   try {
     await publishHome(client, event.user);
   } catch (err) {
@@ -63,13 +63,13 @@ export const onHomeOpened = async ({ event, client, logger }) => {
   }
 };
 
-/** بعد أي تعديل: الصفحة تتحدّث. لو فشلت، التعديل نفسه اتحفظ، فبنكتبها في الـ log بس */
+/** After any change: refresh the page. If that fails, the change itself is saved, so we only log it */
 const refreshHome = (client, userId, logger) =>
   publishHome(client, userId).catch((err) => logger.warn(`Could not refresh the Home tab: ${err.message}`));
 
-/** /ourpulse settings: لينك لصفحة Home */
+/** /ourpulse settings: a link to the Home tab */
 export const showSettingsLink = async ({ command, respond }) => {
-  // deep link بتاع Slack: بيفتح صفحة البوت على تاب Home على طول
+  // A Slack deep link: opens the bot's page straight on the Home tab
   const url = `slack://app?team=${command.team_id}&id=${command.api_app_id}&tab=home`;
   await respond(
     `⚙️ Teams and settings live on the OurPulse *Home* tab: <${url}|open it here>, or click *OurPulse* under *Apps* in the sidebar.`,
@@ -77,10 +77,10 @@ export const showSettingsLink = async ({ command, respond }) => {
 };
 
 // ---------------------------------------------------------------------------
-// 2) الزراير في صفحة Home
+// 2) The buttons on the Home tab
 // ---------------------------------------------------------------------------
 
-/** التيم موجود؟ والشخص يقدر يعدّله؟ ← { team } أو { error } */
+/** Does the team exist, and can this person edit it? → { team } or { error } */
 async function loadTeamForManager(client, userId, teamId) {
   const team = await findTeamById(teamId);
   if (!team) return { error: "This team no longer exists 🤷" };
@@ -91,8 +91,8 @@ async function loadTeamForManager(client, userId, teamId) {
 }
 
 /**
- * زرار على تيم معين (Settings أو Questions أو Members): نتأكد من الصلاحية، ونفتح الفورم.
- * الزرار بيظهر بس للي يقدر يعدّل، بس **بنتأكد تاني هنا**: الصلاحية بتتشيّك عند السيرفر دايماً
+ * A button on a specific team (Settings, Questions or Members): check the permission, then open the form.
+ * The button only shows for people who can edit, but **we check again here**: permissions are always checked on the server
  */
 const openForTeam = (buildView) => async ({ ack, body, action, client }) => {
   await ack();
@@ -108,7 +108,7 @@ export const openTeamMembers = openForTeam(async (team, { client, userId }) =>
   buildMembersModal(team, { canEditLeads: await isWorkspaceAdmin(client, userId) }),
 );
 
-/** "Join a team": نفس فورم "اختار التيم" بتاع /ourpulse join */
+/** "Join a team": the same "pick a team" form as /ourpulse join */
 export const onJoinClick = async ({ ack, body, client }) => {
   await ack();
   const teams = await listTeams();
@@ -119,7 +119,7 @@ export const onJoinClick = async ({ ack, body, client }) => {
   await client.views.open({ trigger_id: body.trigger_id, view });
 };
 
-/** "New team": للأدمن بس */
+/** "New team": admins only */
 export const openCreateTeam = async ({ ack, body, client }) => {
   await ack();
   const view = (await isWorkspaceAdmin(client, body.user.id))
@@ -128,7 +128,7 @@ export const openCreateTeam = async ({ ack, body, client }) => {
   await client.views.open({ trigger_id: body.trigger_id, view });
 };
 
-/** "Delete" (بعد ما Slack سأل "متأكد؟"): للأدمن بس */
+/** "Delete" (after Slack asked "are you sure?"): admins only */
 export const onDeleteTeam = async ({ ack, body, action, client, logger }) => {
   await ack();
   const userId = body.user.id;
@@ -149,10 +149,10 @@ export const onDeleteTeam = async ({ ack, body, action, client, logger }) => {
 };
 
 // ---------------------------------------------------------------------------
-// 3) الـ submit بتاع الفورمز
+// 3) Form submissions
 // ---------------------------------------------------------------------------
-// كلهم نفس الترتيب: نتأكد من الصلاحية ← نقرا ونتحقق (errors جوه الفورم) ← ack ← نحفظ ← الصفحة تتحدّث.
-// لو الصلاحية اتشالت والفورم مفتوح، الفورم بيتحول لرسالة (response_action: "update")
+// They all follow the same order: check permission → read and validate (errors inside the form) → ack → save → refresh the page.
+// If the permission was removed while the form was open, the form turns into a message (response_action: "update")
 
 export const onTeamSettingsSubmit = async ({ ack, body, view, client, logger }) => {
   const userId = body.user.id;
@@ -162,7 +162,7 @@ export const onTeamSettingsSubmit = async ({ ack, body, view, client, logger }) 
   const { fields, channelId, errors } = readTeamSettings(view);
   if (Object.keys(errors).length > 0) return ack({ response_action: "errors", errors });
 
-  // channel جديدة؟ نجرّب نكتب فيها قبل ما نحفظ (زي /ourpulse link)
+  // A new channel? Try writing in it before saving (like /ourpulse link)
   if (channelId && channelId !== team.channelId) {
     const problem = await announceChannel(client, channelId, fields.name);
     if (problem) return ack({ response_action: "errors", errors: { channel: `${CHANNEL_HELP} (${problem})` } });
@@ -191,7 +191,7 @@ export const onMembersSubmit = async ({ ack, body, view, client, logger }) => {
 
   const { members, leads } = readMembers(view);
   const fields = { members };
-  // الـ leads بيتغيروا من الأدمن بس، حتى لو حد بعت الخانة دي من غير ما يكون أدمن
+  // Leads can only be changed by an admin, even if a non-admin sends this field
   if (leads !== undefined && (await isWorkspaceAdmin(client, userId))) fields.leads = leads;
 
   await ack();
@@ -225,7 +225,7 @@ export const onCreateTeamSubmit = async ({ ack, body, view, client, logger }) =>
   });
 };
 
-/** يحفظ، ولو فشل يقول للشخص (الفورم اتقفل خلاص)، وفي الآخر صفحة Home تتحدّث */
+/** Saves; if that fails, tells the person (the form is already closed); finally refreshes the Home tab */
 async function saveAndRefresh({ client, userId, logger, save }) {
   try {
     await save();

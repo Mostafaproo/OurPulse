@@ -1,4 +1,4 @@
-// اختبارات مواعيد الملخص (report.schedule.js) وشكله (report.views.js): من غير database ولا Slack
+// Tests for the report timing (report.schedule.js) and its look (report.views.js): no database, no Slack
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reportState, reportOf, describeReport } from "../src/Modules/Reports/report.schedule.js";
@@ -33,16 +33,16 @@ const standup = (userId, yesterday, today, blockers = "") => ({
 const texts = (blocks) => blocks.flatMap((b) => [b.text?.text, ...(b.elements ?? []).map((e) => e.text)]).filter(Boolean);
 
 // ---------------------------------------------------------------------------
-// المواعيد
+// Timing
 // ---------------------------------------------------------------------------
 
 test("report is due from 12:00 for two hours, on workdays only", () => {
   const due = (time, t = team, date = MONDAY) => reportState(t, cairo(date, time)).due;
   assert.equal(due("11:59"), false);
   assert.equal(due("12:00"), true);
-  assert.equal(due("13:59"), true); //  البوت كان واقف؟ لسه بينشره
-  assert.equal(due("14:00"), false); // اتأخر أكتر من ساعتين
-  assert.equal(due("12:00", team, "2026-11-20"), false); // الجمعة
+  assert.equal(due("13:59"), true); //  was the bot down? still posts it
+  assert.equal(due("14:00"), false); // more than two hours late
+  assert.equal(due("12:00", team, "2026-11-20"), false); // Friday
   assert.equal(reportState(team, cairo(MONDAY, "12:00")).day, MONDAY);
 });
 
@@ -65,7 +65,7 @@ test("describeReport", () => {
 });
 
 // ---------------------------------------------------------------------------
-// الكارت
+// The card
 // ---------------------------------------------------------------------------
 
 test("card: header, how many wrote, who is blocked, who is missing, and a thread hint", () => {
@@ -94,7 +94,7 @@ test("card: everyone wrote and nobody is blocked", () => {
 });
 
 // ---------------------------------------------------------------------------
-// التفاصيل
+// The details
 // ---------------------------------------------------------------------------
 
 test("byQuestion: one section per answered question, every answer on its own line", () => {
@@ -103,7 +103,7 @@ test("byQuestion: one section per answered question, every answer on its own lin
   const sections = blocks.filter((b) => b.type === "section").map((b) => b.text.text);
   assert.ok(sections.includes("*What did you do yesterday?*\n• *Ahmed*: login\n• *Sara*: UI"));
   assert.ok(sections.includes("*What will you do today?*\n• *Ahmed*: tests\n• *Sara*: review"));
-  assert.equal(sections.some((s) => s.includes("blocking")), false); // محدش جاوب: ميظهرش
+  assert.equal(sections.some((s) => s.includes("blocking")), false); // nobody answered: hidden
 });
 
 test("byPerson: each person with their avatar and answers, without repeating the team name", () => {

@@ -1,4 +1,4 @@
-// اختبارات صفحة Home وفورمز الإعدادات (settings.views.js): functions عادية، من غير Slack ولا database
+// Tests for the Home tab and the settings forms (settings.views.js): plain functions, no Slack, no database
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -33,7 +33,7 @@ const allButtons = (view) =>
   view.blocks.flatMap((b) => [...(b.elements ?? []), ...(b.accessory ? [b.accessory] : [])]).filter((e) => e.type === "button");
 const allText = (view) => view.blocks.flatMap((b) => [b.text?.text, ...(b.elements ?? []).map((e) => e.text?.text ?? e.text)]).join("\n");
 
-// شكل view.state.values اللي Slack بيبعته (كل الخانات action_id بتاعها "value")
+// The shape of view.state.values that Slack sends (every field's action_id is "value")
 const submitted = (values, privateMetadata) => ({
   private_metadata: privateMetadata,
   state: { values: Object.fromEntries(Object.entries(values).map(([block, value]) => [block, { value }])) },
@@ -86,7 +86,7 @@ test("home stays under Slack's 100-block limit with 25 teams", () => {
 });
 
 // ---------------------------------------------------------------------------
-// إعدادات التيم
+// Team settings
 // ---------------------------------------------------------------------------
 
 test("settings modal starts with the team's current values", () => {
@@ -123,13 +123,13 @@ test("settings modal: the time is an hour list and a minutes list (00-59), so an
   assert.equal(block("reminder_hour").element.initial_option.text.text, "9 AM");
   assert.equal(block("reminder_minute").element.initial_option.value, "47");
   assert.equal(block("report_hour").element.initial_option.text.text, "1 PM");
-  assert.equal(block("report_hour").element.initial_option.value, "13"); // القيمة بنظام 24 ساعة، زي ما بنحفظ
+  assert.equal(block("report_hour").element.initial_option.value, "13"); // the value is in 24-hour format, as we save it
   assert.equal(block("report_minute").element.initial_option.value, "05");
 
   const hours = block("reminder_hour").element.options;
   const minutes = block("reminder_minute").element.options.map((o) => o.value);
   assert.equal(hours.length, 24);
-  assert.equal(minutes.length, 60); // static_select حده 100 اختيار
+  assert.equal(minutes.length, 60); // static_select allows at most 100 options
   assert.deepEqual([hours[0].text.text, hours[12].text.text, hours[23].text.text], ["12 AM", "12 PM", "11 PM"]);
   assert.deepEqual([minutes[0], minutes[59]], ["00", "59"]);
 });
@@ -176,12 +176,12 @@ test("forms opened before the update: the old single time field still works, and
     report_style: { selected_option: { value: "thread" } },
   };
 
-  // نسخة الخانة الواحدة (timepicker)
+  // The single-field version (timepicker)
   const oldForm = readTeamSettings(submitted({ ...base, reminder_time: { selected_time: "09:30" }, report_time: { selected_time: "12:10" } }));
   assert.equal(oldForm.fields["schedule.time"], "09:30");
   assert.equal(oldForm.fields["report.time"], "12:10");
 
-  // مفيش أي خانة وقت (أو خانة ساعة من غير دقايق): منغيّرش الوقت
+  // No time field at all (or an hour without minutes): the time isn't changed
   const noTime = readTeamSettings(submitted({ ...base, reminder_hour: { selected_option: { value: "09" } } }));
   assert.deepEqual(noTime.errors, {});
   assert.equal("schedule.time" in noTime.fields, false);
@@ -207,7 +207,7 @@ test("settings form errors: empty name, and no work days while reminders are on"
 });
 
 // ---------------------------------------------------------------------------
-// الأسئلة
+// Questions
 // ---------------------------------------------------------------------------
 
 test("questions modal: one row per question plus two empty rows, with flags pre-checked", () => {
@@ -215,7 +215,7 @@ test("questions modal: one row per question plus two empty rows, with flags pre-
   const { keys } = JSON.parse(view.private_metadata);
   assert.deepEqual(keys, ["yesterday", "today", "blockers", null, null]);
   const flags = view.blocks.find((b) => b.block_id === "q2_flags").element.initial_options.map((o) => o.value);
-  assert.deepEqual(flags, ["optional", "highlight"]); // blockers: اختياري ومهم
+  assert.deepEqual(flags, ["optional", "highlight"]); // blockers: optional and highlighted
   assert.equal(view.blocks.find((b) => b.block_id === "q0").element.initial_value, "What did you do yesterday?");
 });
 
@@ -230,11 +230,11 @@ test("reading questions: edit keeps the key, empty removes, new rows get a new u
     {
       q0: { value: "What did you finish yesterday?" },
       q0_flags: { selected_options: [] },
-      q1: { value: "" }, //                                   ← اتمسح
+      q1: { value: "" }, //                                   ← deleted
       q1_flags: { selected_options: [] },
       q2: { value: "Is anything blocking you?" },
       q2_flags: { selected_options: [{ value: "optional" }, { value: "highlight" }] },
-      q3: { value: "Any bugs found?" }, //                   ← جديد
+      q3: { value: "Any bugs found?" }, //                   ← new
       q3_flags: { selected_options: [{ value: "highlight" }] },
       q4: { value: null },
       q4_flags: {},
@@ -245,7 +245,7 @@ test("reading questions: edit keeps the key, empty removes, new rows get a new u
   assert.deepEqual(errors, {});
   assert.deepEqual(questions.map((q) => q.key).slice(0, 2), ["yesterday", "blockers"]);
   assert.equal(questions[0].label, "What did you finish yesterday?");
-  assert.equal(questions[0].placeholder, DEFAULT_QUESTIONS[0].placeholder); // الـ placeholder القديم فضل
+  assert.equal(questions[0].placeholder, DEFAULT_QUESTIONS[0].placeholder); // the old placeholder is kept
   assert.match(questions[2].key, /^q_[a-z0-9]+_3$/);
   assert.deepEqual([questions[2].optional, questions[2].highlight], [false, true]);
   assert.equal(questions.length, 3);
@@ -260,7 +260,7 @@ test("reading questions: removing them all is not allowed", () => {
 });
 
 // ---------------------------------------------------------------------------
-// الأعضاء، والتيم الجديد
+// Members, and the new team
 // ---------------------------------------------------------------------------
 
 test("members modal: the leads field only for admins", () => {

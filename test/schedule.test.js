@@ -1,5 +1,5 @@
-// اختبارات حسابات المواعيد (reminder.schedule.js) ورسايل التذكير (reminder.views.js):
-// من غير database ولا Slack، وبأي وقت نختاره
+// Tests for the schedule math (reminder.schedule.js) and the reminder messages (reminder.views.js):
+// no database, no Slack, and at any time we pick
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../src/Modules/Reminders/reminder.views.js";
 import { DEFAULT_SCHEDULE } from "../src/config/defaults.js";
 
-// القاهرة في نوفمبر = UTC+2. الاثنين 16 نوفمبر 2026 يوم شغل، والجمعة 20 إجازة
+// Cairo in November = UTC+2. Monday, November 16, 2026 is a workday, and Friday the 20th is off
 const cairo = (date, time) => new Date(`${date}T${time}:00+02:00`);
 const MONDAY = "2026-11-16";
 const team = { _id: "665f00000000000000000001", name: "Frontend", timezone: "Africa/Cairo", schedule: { ...DEFAULT_SCHEDULE } };
@@ -34,14 +34,14 @@ test("toMinutes", () => {
 test("first reminder: not before 10:00, yes from 10:00 for two hours", () => {
   assert.equal(kindAt("09:59"), null);
   assert.equal(kindAt("10:00"), "first");
-  assert.equal(kindAt("11:59"), "first"); // البوت كان واقف؟ لسه بيبعته
-  assert.equal(kindAt("12:00"), null); //    اتأخر أكتر من ساعتين: خلاص
+  assert.equal(kindAt("11:59"), "first"); // was the bot down? still sends it
+  assert.equal(kindAt("12:00"), null); //    more than two hours late: too late
 });
 
 test("no reminders on Friday and Saturday, or when reminders are off", () => {
-  assert.equal(kindAt("10:00", {}, team, "2026-11-20"), null); // الجمعة
-  assert.equal(kindAt("10:00", {}, team, "2026-11-21"), null); // السبت
-  assert.equal(kindAt("10:00", {}, team, "2026-11-15"), "first"); // الأحد
+  assert.equal(kindAt("10:00", {}, team, "2026-11-20"), null); // Friday
+  assert.equal(kindAt("10:00", {}, team, "2026-11-21"), null); // Saturday
+  assert.equal(kindAt("10:00", {}, team, "2026-11-15"), "first"); // Sunday
   const off = { ...team, schedule: { ...DEFAULT_SCHEDULE, enabled: false } };
   assert.equal(kindAt("10:00", {}, off), null);
 });
@@ -54,11 +54,11 @@ test("follow-up: one hour after the first, once", () => {
 });
 
 test("follow-up counts from the real first reminder, not from 10:00", () => {
-  // البوت كان واقف لحد 11:30، فالأول اتبعت 11:30: التاني ميجيش 11:31
+  // The bot was down until 11:30, so the first was sent at 11:30: the second doesn't come at 11:31
   const first = cairo(MONDAY, "11:30");
   assert.equal(kindAt("11:31", { first }), null);
   assert.equal(kindAt("12:30", { first }), "followUp");
-  assert.equal(kindAt("13:00", { first }), null); // 10:00 + 60 + 120 = 13:00: متأخر أوي
+  assert.equal(kindAt("13:00", { first }), null); // 10:00 + 60 + 120 = 13:00: too late
 });
 
 test("active window: from 10:00 until the last possible follow-up (13:00), workdays only", () => {
@@ -67,7 +67,7 @@ test("active window: from 10:00 until the last possible follow-up (13:00), workd
   assert.equal(active("10:00"), true);
   assert.equal(active("12:59"), true);
   assert.equal(active("13:00"), false);
-  assert.equal(active("10:30", team, "2026-11-20"), false); // الجمعة
+  assert.equal(active("10:30", team, "2026-11-20"), false); // Friday
   const noFollowUp = { ...team, schedule: { ...DEFAULT_SCHEDULE, followUpAfterMinutes: 0 } };
   assert.equal(active("11:59", noFollowUp), true);
   assert.equal(active("12:00", noFollowUp), false);

@@ -1,5 +1,5 @@
-// الطابور من أوله لآخره على MongoDB حقيقي (database مؤقتة بتتمسح في الآخر)، و Slack مزيف.
-// محتاج MongoDB شغال على 127.0.0.1:27017
+// The standup end to end on a real MongoDB (a temporary database, dropped at the end) and a fake Slack.
+// Needs MongoDB running on 127.0.0.1:27017
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -19,7 +19,7 @@ const logger = { info() {}, warn() {}, error: (err) => { throw err; } };
 before(async () => {
   await mongoose.connect(TEST_DB, { serverSelectionTimeoutMS: 3000 });
   await mongoose.connection.dropDatabase();
-  await Promise.all([TeamModel.init(), StandupModel.init()]); // نستنى الـ indexes تتعمل (أهمهم الـ unique)
+  await Promise.all([TeamModel.init(), StandupModel.init()]); // wait for the indexes to be built (the unique one matters most)
 });
 
 after(async () => {
@@ -30,11 +30,11 @@ after(async () => {
 beforeEach(async () => {
   await Promise.all([TeamModel.deleteMany({}), StandupModel.deleteMany({})]);
   await seedTeams(DEFAULT_TEAMS);
-  // الملف ده بيختبر النشر الفوري (الخطوة 2) = وضع async. وضع summary (الملخص) في reports.flow.test.js
+  // This file tests instant posting (step 2) = async mode. summary mode (the report) is in reports.flow.test.js
   await TeamModel.updateMany({}, { $set: { "report.mode": "async" } });
 });
 
-/** Slack مزيف: بيسجل كل call، ويرد زي Slack الحقيقي */
+/** A fake Slack: records every call and replies like the real Slack */
 function fakeClient({ postError } = {}) {
   const calls = [];
   let nextTs = 1;
@@ -135,7 +135,7 @@ test("submit posts to the team channel; submitting again the same day edits the 
   const form = client.calls[0].args.view;
 
   const acks = await submitStandup(client, form, { yesterday: "login API", today: "tests", blockers: "" });
-  assert.deepEqual(acks, [undefined]); // ack() فاضي = اقفل الـ modal
+  assert.deepEqual(acks, [undefined]); // an empty ack() = close the modal
 
   const posted = client.calls.filter((c) => c.method === "chat.postMessage");
   assert.equal(posted.length, 1);
@@ -144,7 +144,7 @@ test("submit posts to the team channel; submitting again the same day edits the 
   const saved = await StandupModel.findOne({ userId: USER }).lean();
   assert.deepEqual(saved.message, { channel: "C0BACKEND", ts: "1763300000.000001" });
 
-  // تاني مرة نفس اليوم: نفس الـ document، و chat.update مش postMessage
+  // Second time the same day: the same document, and chat.update instead of postMessage
   await submitStandup(client, form, { yesterday: "login API", today: "tests + review", blockers: "waiting for design" });
   assert.equal(await StandupModel.countDocuments(), 1);
   assert.equal(client.calls.filter((c) => c.method === "chat.postMessage").length, 1);
@@ -198,7 +198,7 @@ test("the unique index blocks a second document for the same team, user and day"
 });
 
 test("link: only saved after the bot can post in the channel", async () => {
-  // مين يقدر يستخدمه (الأدمن والـ lead) بيتختبر في settings.flow.test.js (teamManagerOnly)
+  // Who can use it (admins and the lead) is tested in settings.flow.test.js (teamManagerOnly)
   const replies = [];
   const respond = async (text) => replies.push(text);
 

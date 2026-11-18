@@ -1,5 +1,5 @@
-// اختبارات الـ Router (Utils/slackRouter.js)، والـ middleware، والـ routes الحقيقية، و help/whoami
-// من غير Slack: app مزيف بيمسك اللي اتسجل، و ack/respond/client مزيفين
+// Tests for the Router (Utils/slackRouter.js), the middleware, the real routes, and help/whoami
+// No Slack: a fake app captures what gets registered, with fake ack/respond/client
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Router, mountRouters } from "../src/Utils/slackRouter.js";
@@ -22,7 +22,7 @@ function fakeApp() {
   return app;
 }
 
-/** يكتب "/ourpulse <text>" ويرجّع اللي حصل */
+/** Types "/ourpulse <text>" and returns what happened */
 async function type(app, text, { client = {} } = {}) {
   const replies = [];
   const errors = [];
@@ -37,7 +37,7 @@ async function type(app, text, { client = {} } = {}) {
   return { acked, replies, errors };
 }
 
-/** app فيه routes مزيفة بتسجّل مين اتنادى وبإيه */
+/** An app with fake routes that record who was called and with what */
 function spyApp() {
   const seen = [];
   const router = Router();
@@ -152,11 +152,11 @@ test("middleware chain: a middleware can stop the request, or call next() to rea
 });
 
 test("link, remind and report are protected by teamManagerOnly in the real routes", () => {
-  // teamManagerOnly نفسه بيتختبر في settings.flow.test.js (محتاج database عشان يلاقي التيم)
+  // teamManagerOnly itself is tested in settings.flow.test.js (it needs a database to find the team)
   assert.equal(teamRouter.routes.commands.get("link")[0], teamManagerOnly);
   assert.equal(reminderRouter.routes.commands.get("remind")[0], teamManagerOnly);
   assert.equal(reportRouter.routes.commands.get("report")[0], teamManagerOnly);
-  assert.equal(teamRouter.routes.commands.get("teams").length, 1); // من غير middleware
+  assert.equal(teamRouter.routes.commands.get("teams").length, 1); // no middleware
 });
 
 test("help lists every real subcommand, with no hidden characters (copy and paste works)", async () => {

@@ -1,18 +1,18 @@
-// Router زي بتاع Express، بس لـ Slack:
+// A Router like Express's, but for Slack:
 //
-//   router.command("link", teamManagerOnly, linkTeamChannel)  ← زي router.delete("/delete/:id", auth, deleteMessage)
-//   router.view("ourpulse_standup", onStandupSubmit)            ← submit لفورم (modal)
-//   router.action("ourpulse_open_standup", onClick)             ← ضغطة زرار
-//   router.event("app_home_opened", onHomeOpened)               ← event من Slack (الخطوة 5)
+//   router.command("link", teamManagerOnly, linkTeamChannel)  ← like router.delete("/delete/:id", auth, deleteMessage)
+//   router.view("ourpulse_standup", onStandupSubmit)            ← a form (modal) submit
+//   router.action("ourpulse_open_standup", onClick)             ← a button click
+//   router.event("app_home_opened", onHomeOpened)               ← an event from Slack (step 5)
 //
-// و mountRouters بيركّبهم كلهم على الـ app، زي app.use("/api/...", router) في app.controller.js بتاع Sara7a
+// and mountRouters mounts them all on the app, like app.use("/api/...", router) in Sara7a's app.controller.js
 import { cmd } from "./slackText.js";
 
 export function Router() {
   const routes = { commands: new Map(), views: new Map(), actions: new Map(), events: new Map() };
   return {
     routes,
-    /** /ourpulse <name>: الـ handlers بيتنفذوا بالترتيب (middlewares وبعدين الـ controller) */
+    /** /ourpulse <name>: the handlers run in order (middlewares, then the controller) */
     command(name, ...handlers) {
       routes.commands.set(name, handlers);
       return this;
@@ -25,7 +25,7 @@ export function Router() {
       routes.actions.set(actionId, handler);
       return this;
     },
-    /** event من Slack (زي app_home_opened). Bolt بيعمل ack للـ events لوحده */
+    /** An event from Slack (like app_home_opened). Bolt acks events by itself */
     event(type, handler) {
       routes.events.set(type, handler);
       return this;
@@ -34,8 +34,8 @@ export function Router() {
 }
 
 /**
- * بيشغّل الـ handlers واحد ورا التاني. كل middleware لازم ينادي next() عشان اللي بعده يشتغل،
- * ولو منادهاش (زي teamManagerOnly لما المستخدم مش مسموحله) الطلب بيقف عنده. زي Express بالظبط
+ * Runs the handlers one after the other. Each middleware must call next() for the next one to run,
+ * and if it doesn't (like teamManagerOnly when the user isn't allowed), the request stops there. Just like Express
  */
 function chain(handlers) {
   return async (args) => {
@@ -49,9 +49,9 @@ function chain(handlers) {
 }
 
 /**
- * بيركّب كل الـ routers على الـ app:
- * - أمر واحد (/ourpulse) بيقرا الأمر الفرعي ويوديه للـ route بتاعه
- * - كل الفورمز (app.view) وكل الزراير (app.action) وكل الـ events (app.event)
+ * Mounts all the routers on the app:
+ * - one command (/ourpulse) reads the subcommand and sends it to its route
+ * - all forms (app.view), all buttons (app.action) and all events (app.event)
  */
 export function mountRouters(app, slashCommand, routers) {
   const commands = new Map();
@@ -82,13 +82,13 @@ export function mountRouters(app, slashCommand, routers) {
   }
 
   app.command(slashCommand, async ({ command, ack, respond, client, logger }) => {
-    await ack(); // الأول دايماً: Slack بيستنى 3 ثواني بس
+    await ack(); // always first: Slack waits only 3 seconds
 
-    // "/ourpulse link backend" ← name = "link" و args = ["backend"]
-    // filter(Boolean): "".split(/\s+/) بيرجع [""]، فبنشيل النصوص الفاضية عشان الـ default يشتغل
+    // "/ourpulse link backend" → name = "link" and args = ["backend"]
+    // filter(Boolean): "".split(/\s+/) returns [""], so we drop empty strings and the default kicks in
     const [name = "", ...args] = command.text.trim().split(/\s+/).filter(Boolean);
 
-    // Map مش object عادي: كده "/ourpulse constructor" مش هيلاقي Object.prototype.constructor
+    // A Map, not a plain object: so "/ourpulse constructor" won't find Object.prototype.constructor
     const run = commands.get(name.toLowerCase());
     if (!run) {
       return respond(`I don't know ${cmd(name)} 🤔 Try ${cmd(`${slashCommand} help`)}`);
@@ -97,7 +97,7 @@ export function mountRouters(app, slashCommand, routers) {
     try {
       await run({ command, args, respond, client, logger });
     } catch (err) {
-      // زي الـ global error handler في Sara7a: نسجّل الـ error، ونرد على المستخدم برسالة مفهومة
+      // Like the global error handler in Sara7a: log the error, and reply to the user with a clear message
       logger.error(err);
       await respond("Something went wrong 😕 Please try again, and tell an admin if it keeps happening");
     }

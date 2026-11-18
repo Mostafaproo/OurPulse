@@ -1,4 +1,4 @@
-// كل اللي بيتنشر في channel التيم: الطابور نفسه، والملخص اليومي، و /ourpulse report
+// Everything posted in the team channel: the standup itself, the daily report, and /ourpulse report
 import { listTeams, findTeamByKey } from "../Teams/team.service.js";
 import { standupsOfDay, setStandupMessage } from "../Standup/standup.service.js";
 import { buildStandupMessage } from "../Standup/standup.views.js";
@@ -9,21 +9,21 @@ import { getProfile, getProfiles, notifyUser } from "../../Utils/slackUsers.js";
 import { dayIn } from "../../Utils/day.js";
 import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 
-// errors معناها "مش هنقدر نكتب في الـ channel دي" (مش bug في الكود)
+// errors that mean "we can't write in this channel" (not a bug in the code)
 const CHANNEL_ERRORS = ["not_in_channel", "channel_not_found", "is_archived"];
 
 // ---------------------------------------------------------------------------
-// 1) بعد ما حد كتب (أو عدّل) الطابور (standup.controller.js)
+// 1) After someone writes (or edits) their standup (standup.controller.js)
 // ---------------------------------------------------------------------------
 
 /**
- * ينشر الطابور حسب طريقة التيم:
- * - async: رسالة لوحده في الـ channel أول ما يخلص (زي الخطوة 2)
- * - summary والملخص لسه منزلش: ولا حاجة. الطابور هيطلع مع الملخص
- * - summary والملخص نزل خلاص (كتب متأخر): رد في الـ thread، أو الملخص يتحدّث
- * ولو الملخص نزل، الأرقام اللي فيه (كتب X من Y) بتتحدّث في الحالتين.
+ * Posts the standup based on the team's mode:
+ * - async: its own message in the channel as soon as it's done (like step 2)
+ * - summary, report not posted yet: nothing. The standup goes out with the report
+ * - summary, report already posted (written late): a reply in the thread, or the report is updated
+ * And once the report is out, its numbers (X of Y posted) are updated in both cases.
  *
- * بيرجّع { note, confirm } لو الطابور مستني الملخص، عشان نقول للشخص هيتنشر إمتى
+ * Returns { note, confirm } if the standup is waiting for the report, so we can tell the person when it will be posted
  */
 export const publishStandup = async ({ client, team, standup }) => {
   if (!team.channelId) {
@@ -65,8 +65,8 @@ export const publishStandup = async ({ client, team, standup }) => {
 };
 
 /**
- * رسالة الطابور بتاعة شخص واحد: أول مرة postMessage (ولو threadTs موجود تبقى رد في الـ thread)،
- * وبعد كده update لنفس الرسالة (بالـ ts المحفوظ في الطابور)
+ * One person's standup message: postMessage the first time (a reply in the thread if threadTs is set),
+ * then an update of the same message (using the ts saved on the standup)
  */
 async function upsertStandupMessage({ client, team, standup, threadTs }) {
   const author = await getProfile(client, standup.userId);
@@ -78,24 +78,24 @@ async function upsertStandupMessage({ client, team, standup, threadTs }) {
       await client.chat.update({ channel: old.channel, ts: old.ts, ...message });
       return;
     } catch (err) {
-      // لو حد مسح الرسالة القديمة من الـ channel، نبعت واحدة جديدة
+      // If someone deleted the old message from the channel, send a new one
       if (slackErrorCode(err) !== "message_not_found") throw err;
     }
   }
 
   const posted = await client.chat.postMessage({
     channel: team.channelId,
-    ...(threadTs && { thread_ts: threadTs }), // thread_ts = الرسالة دي رد على الرسالة دي
+    ...(threadTs && { thread_ts: threadTs }), // thread_ts = this message is a reply to that message
     ...message,
   });
   await setStandupMessage(standup._id, { channel: posted.channel, ts: posted.ts });
 }
 
 // ---------------------------------------------------------------------------
-// 2) الملخص
+// 2) The report
 // ---------------------------------------------------------------------------
 
-/** كل دقيقة (Utils/scheduler.js): الملخص جه ميعاده؟ بيرجّع عدد الملخصات اللي اتنشرت */
+/** Every minute (Utils/scheduler.js): is a report due? Returns how many reports were posted */
 export const runReportTick = async ({ client, logger, now = new Date() }) => {
   let posted = 0;
   for (const team of await listTeams()) {
@@ -103,14 +103,14 @@ export const runReportTick = async ({ client, logger, now = new Date() }) => {
     if (!state.due || !team.channelId || team.members.length === 0) continue;
 
     const report = await claimReport({ team, day: state.day });
-    if (!report) continue; // اتنشر (أو اتحاول ينشر) النهارده قبل كده
+    if (!report) continue; // already posted (or attempted) today
 
     if (await postReport({ client, logger, team, day: state.day, report, now })) posted++;
   }
   return posted;
 };
 
-/** ينشر رسالة الملخص، وبعدين الطوابير ردود في الـ thread (لو الشكل thread). بيرجّع true لو اتنشر */
+/** Posts the report message, then the standups as thread replies (for the thread style). Returns true if posted */
 async function postReport({ client, logger, team, day, report, now = new Date() }) {
   const settings = reportOf(team);
   const details = settings.mode === "async" ? "none" : settings.style;
@@ -122,14 +122,14 @@ async function postReport({ client, logger, team, day, report, now = new Date() 
     posted = await client.chat.postMessage({ channel: team.channelId, ...message });
     await markReportPosted(report._id, { message: { channel: posted.channel, ts: posted.ts }, details, now });
   } catch (err) {
-    // فشل: نسجّل السبب ومنحاولش كل دقيقة. الأدمن يقدر يعيد بـ /ourpulse report
+    // Failed: record the reason and don't retry every minute. An admin can retry with /ourpulse report
     const reason = slackErrorCode(err) ?? err.message;
     await markReportFailed(report._id, reason);
     logger.warn(`Could not post report for ${team.key} (${day}): ${reason}`);
     return false;
   }
 
-  // الملخص نزل خلاص. لو رد واحد فشل، الباقي يكمّل (والملخص نفسه مش هيتعاد)
+  // The report is out. If one reply fails, the rest carry on (and the report itself won't be posted again)
   if (details === "thread") {
     for (const standup of standups) {
       try {
@@ -144,13 +144,13 @@ async function postReport({ client, logger, team, day, report, now = new Date() 
   return true;
 }
 
-/** يجيب أسماء وصور التيم كله واللي كتبوا، ويبني رسالة الملخص */
+/** Fetches the names and avatars of the whole team and the writers, and builds the report message */
 async function buildReportFor({ client, team, day, standups, details }) {
   const profiles = await getProfiles(client, [...team.members, ...standups.map((s) => s.userId)]);
   return buildReport({ team, day, standups, profiles, details });
 }
 
-/** يحدّث رسالة الملخص (حد كتب أو عدّل متأخر، أو الأدمن طلب) */
+/** Updates the report message (someone wrote or edited late, or an admin asked) */
 async function refreshReport({ client, team, report }) {
   const standups = await standupsOfDay(team, report.day);
   const message = await buildReportFor({ client, team, day: report.day, standups, details: report.details });
@@ -158,7 +158,7 @@ async function refreshReport({ client, team, report }) {
 }
 
 // ---------------------------------------------------------------------------
-// 3) /ourpulse report <team>: ينشر ملخص النهارده دلوقتي، أو يحدّثه (teamManagerOnly قبله في report.route.js)
+// 3) /ourpulse report <team>: posts today's report now, or updates it (teamManagerOnly runs before it in report.route.js)
 // ---------------------------------------------------------------------------
 
 export const reportNow = async ({ args, client, respond, logger }) => {
@@ -180,7 +180,7 @@ export const reportNow = async ({ args, client, respond, logger }) => {
     return respond(`🔄 Today's report was refreshed in <#${team.channelId}>`);
   }
 
-  // مفيش ملخص، أو فشل قبل كده: ننشره دلوقتي
+  // No report yet, or it failed earlier: post it now
   const report = existing ?? (await claimReport({ team, day }));
   if (!report) return respond("The scheduler is posting the report right now, check the channel in a moment");
 

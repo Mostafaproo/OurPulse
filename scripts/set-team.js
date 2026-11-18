@@ -1,7 +1,7 @@
-// أداة للتجربة: تغيّر إعدادات تيم من الترمينال (لحد ما نعمل الإعدادات من Slack في الخطوة 5)
+// Testing tool: changes a team's settings from the terminal (until we build settings in Slack in step 5)
 //
-// الاستخدام:  node --env-file=.env scripts/set-team.js <team> <field=value> [field=value ...]
-// أمثلة:
+// Usage: node --env-file=.env scripts/set-team.js <team> <field=value> [field=value ...]
+// Examples:
 //   node --env-file=.env scripts/set-team.js frontend report.time=15:30
 //   node --env-file=.env scripts/set-team.js frontend report.style=byQuestion
 //   node --env-file=.env scripts/set-team.js frontend report.mode=async
@@ -12,8 +12,8 @@ import TeamModel from "../src/Database/Models/team.model.js";
 import { scheduleOf } from "../src/Modules/Reminders/reminder.schedule.js";
 import { reportOf } from "../src/Modules/Reports/report.schedule.js";
 
-// الحقول المسموحة بس. ليه؟ Mongoose بيتجاهل أي field مش في الـ schema في الـ update (strict mode)
-// من غير ما يقول حاجة، فغلطة إملائية زي report.tme=12:00 كانت هتعدّي كأنها اشتغلت
+// Allowed fields only. Why? In an update, Mongoose ignores any field that isn't in the schema (strict mode)
+// without saying anything, so a typo like report.tme=12:00 would pass as if it had worked
 const FIELDS = {
   "schedule.enabled": "boolean",
   "schedule.days": "days",
@@ -51,7 +51,7 @@ for (const pair of pairs) {
 
 await connectDB();
 try {
-  // runValidators: القيم بتتشيّك بنفس قواعد الـ model ("25:00" و report.mode=xyz بيترفضوا)
+  // runValidators: values are checked with the same rules as the model ("25:00" and report.mode=xyz are rejected)
   const team = await TeamModel.findOneAndUpdate(
     { key: key.toLowerCase() },
     { $set: update },

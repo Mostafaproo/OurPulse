@@ -1,9 +1,9 @@
-// زي auth.middleware.js في Sara7a: بيتحط قبل الـ controller في الـ route،
-// ولو المستخدم مش مسموحله، الطلب بيقف هنا ومبيوصلش للـ controller:
+// Like auth.middleware.js in Sara7a: it goes before the controller in the route,
+// and if the user isn't allowed, the request stops here and never reaches the controller:
 //
 //   router.command("remind", teamManagerOnly, remindNow);   ← /ourpulse remind frontend
 //
-// أدمن الـ workspace يقدر على أي تيم، والـ lead على تيمه بس (الخطوة 5)
+// A workspace admin can manage any team, and a lead only their own team (step 5)
 import { findTeamByKey } from "../Modules/Teams/team.service.js";
 import { canManageTeam } from "../Utils/permissions.js";
 import { escapeMrkdwn } from "../Utils/slackText.js";
@@ -11,7 +11,7 @@ import { escapeMrkdwn } from "../Utils/slackText.js";
 export const teamManagerOnly = async ({ command, args, client, respond }, next) => {
   const team = args[0] ? await findTeamByKey(args[0]) : null;
 
-  // مفيش تيم في الأمر (أو الاسم غلط)؟ الـ controller هو اللي بيرد بالاختيارات، ومفيش حاجة بتتعدل
+  // No team in the command (or a wrong name)? The controller replies with the choices, and nothing is changed
   if (!team) return next();
 
   if (await canManageTeam(client, command.user_id, team)) return next();

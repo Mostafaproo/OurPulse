@@ -1,6 +1,6 @@
-// يعمل التيمات الافتراضية (Testing و Frontend و Backend) لو مش موجودة،
-// ويحط الإعدادات الافتراضية (مواعيد التذكير والملخص، و leads فاضية) للتيمات القديمة اللي ملهاش.
-// آمن تشغّله أكتر من مرة: مبيمسحش ومبيغيّرش أي حاجة موجودة
+// Creates the default teams (Testing, Frontend and Backend) if they don't exist,
+// and adds the default settings (reminder and report times, empty leads) to old teams that don't have them.
+// Safe to run more than once: it never deletes or changes anything that already exists
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import { DEFAULT_TEAMS } from "../src/config/defaults.js";
 import { seedTeams, backfillTeamSettings, listTeams } from "../src/Modules/Teams/team.service.js";

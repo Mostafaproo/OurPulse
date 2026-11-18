@@ -4,12 +4,12 @@ import { openStandup, openJoin, onPickTeamSubmit, onStandupSubmit } from "./stan
 
 const router = Router();
 
- // الأوامر
+ // Commands
  router.command("", openStandup); //   /ourpulse
  router.command("join", openJoin); //  /ourpulse join
 
- // الفورمز (لما حد يدوس submit)
- router.view(VIEW_IDS.pickTeam, onPickTeamSubmit); // "اختار التيم" ← التالي
- router.view(VIEW_IDS.standup, onStandupSubmit); //   فورم الطابور ← ابعت
+ // Forms (when someone clicks submit)
+ router.view(VIEW_IDS.pickTeam, onPickTeamSubmit); // "pick a team" → Next
+ router.view(VIEW_IDS.standup, onStandupSubmit); //   standup form → Send
 
 export default router;

@@ -1,8 +1,8 @@
-// "النهارده" والساعة بتوقيت التيم، مش بتوقيت السيرفر ولا UTC
+// "Today" and the time in the team's timezone, not the server's and not UTC
 
 /**
- * اليوم بتوقيت timezone معين، بالشكل "2026-11-16".
- * en-CA بيطلّع التاريخ بالترتيب ده بالظبط (سنة-شهر-يوم)
+ * The day in a given timezone, as "2026-11-16".
+ * en-CA formats the date in exactly this order (year-month-day)
  */
 export function dayIn(timeZone, date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -13,9 +13,9 @@ export function dayIn(timeZone, date = new Date()) {
   }).format(date);
 }
 
-/** "Monday, November 16" من "2026-11-16" */
+/** "Monday, November 16" from "2026-11-16" */
 export function dayLabel(day) {
-  // الساعة 12 الضهر UTC: كده التاريخ مستحيل يتزحلق ليوم قبله أو بعده
+  // Noon UTC: this way the date can never slip to the day before or after
   return new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     day: "numeric",
@@ -26,12 +26,12 @@ export function dayLabel(day) {
 
 const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** أسماء الأيام كاملة. الترتيب زي Date.getDay(): 0 = الأحد */
+/** Full day names. Same order as Date.getDay(): 0 = Sunday */
 export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /**
- * اليوم من الأسبوع (0 = الأحد) والدقايق من نص الليل، بتوقيت timezone معين.
- * مثلاً الاثنين 10:30 في القاهرة ← { weekday: 1, minutes: 630 }
+ * The day of the week (0 = Sunday) and the minutes since midnight, in a given timezone.
+ * e.g. Monday 10:30 in Cairo → { weekday: 1, minutes: 630 }
  */
 export function localTime(timeZone, date = new Date()) {
   const parts = Object.fromEntries(
@@ -40,7 +40,7 @@ export function localTime(timeZone, date = new Date()) {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
-      hourCycle: "h23", // نص الليل = "00" (من غيره ممكن يطلع "24")
+      hourCycle: "h23", // midnight = "00" (without it you may get "24")
     })
       .formatToParts(date)
       .map((part) => [part.type, part.value]),
@@ -51,7 +51,7 @@ export function localTime(timeZone, date = new Date()) {
   };
 }
 
-/** هل الاسم ده timezone حقيقي؟ ("Africa/Cairo" أيوه، "Cairo" لأ) */
+/** Is this a real timezone name? ("Africa/Cairo" yes, "Cairo" no) */
 export function isValidTimeZone(timeZone) {
   try {
     new Intl.DateTimeFormat("en", { timeZone });

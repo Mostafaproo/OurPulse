@@ -1,14 +1,14 @@
-// كل الكلام مع الـ database عن الطوابير
+// All the database work for standups
 import StandupModel from "../../Database/Models/standup.model.js";
 import { dayIn } from "../../Utils/day.js";
 
-/** طابور الشخص ده النهارده (بتوقيت التيم)، أو null */
+/** This person's standup for today (in the team's timezone), or null */
 export const findTodayStandup = (team, userId, now = new Date()) =>
   StandupModel.findOne({ team: team._id, userId, day: dayIn(team.timezone, now) }).lean();
 
 /**
- * upsert = update لو موجود، insert لو مش موجود، في عملية واحدة.
- * أول مرة في اليوم: بيعمل document جديد. التانية: بيعدّل نفس الـ document
+ * upsert = update if it exists, insert if it doesn't, in one operation.
+ * The first time in the day it creates a new document; the second time it updates the same document
  */
 export const saveTodayStandup = ({ team, userId, answers, now = new Date() }) =>
   StandupModel.findOneAndUpdate(
@@ -17,13 +17,13 @@ export const saveTodayStandup = ({ team, userId, answers, now = new Date() }) =>
     { upsert: true, returnDocument: "after", runValidators: true },
   ).lean();
 
-/** كل طوابير التيم في اليوم ده، بترتيب الكتابة (للملخص) */
+/** All the team's standups for that day, in the order they were written (for the report) */
 export const standupsOfDay = (team, day) =>
   StandupModel.find({ team: team._id, day }).sort({ createdAt: 1 }).lean();
 
-/** مين كتب طابور التيم ده في اليوم ده (array من user IDs) */
+/** Who wrote this team's standup on that day (an array of user IDs) */
 export const usersWhoWrote = (team, day) => StandupModel.distinct("userId", { team: team._id, day });
 
-/** يحفظ مكان رسالة الطابور في Slack */
+/** Saves where the standup message is in Slack */
 export const setStandupMessage = (standupId, message) =>
   StandupModel.updateOne({ _id: standupId }, { $set: { message } });

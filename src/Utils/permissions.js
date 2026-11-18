@@ -1,17 +1,17 @@
-// مين يقدر يعدّل إيه (الخطوة 5):
-// - أدمن الـ workspace (أو الـ owner): أي تيم، ويعمل تيمات جديدة ويمسحها، ويختار الـ leads
-// - lead التيم: تيمه بس (الإعدادات والأسئلة والأعضاء، و link و remind و report)
+// Who can edit what (step 5):
+// - a workspace admin (or owner): any team; can also create and delete teams, and pick the leads
+// - a team lead: their own team only (settings, questions, members, and link, remind and report)
 import { getProfile } from "./slackUsers.js";
 
-/** أدمن أو owner في الـ workspace؟ (من cache الأسماء: 10 دقايق) */
+/** Workspace admin or owner? (from the names cache: 10 minutes) */
 export async function isWorkspaceAdmin(client, userId) {
   return (await getProfile(client, userId)).isAdmin;
 }
 
-/** lead في التيم ده؟ (team.leads ممكن تبقى مش موجودة في تيم قديم: ?? []) */
+/** A lead of this team? (team.leads may be missing on an old team: ?? []) */
 export const isTeamLead = (team, userId) => (team.leads ?? []).includes(userId);
 
-/** يقدر يعدّل التيم ده؟ الـ lead الأول (من غير ما نسأل Slack)، وبعدين الأدمن */
+/** Can they edit this team? Check lead first (no need to ask Slack), then admin */
 export async function canManageTeam(client, userId, team) {
   if (isTeamLead(team, userId)) return true;
   return isWorkspaceAdmin(client, userId);

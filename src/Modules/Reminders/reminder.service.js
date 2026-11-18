@@ -1,9 +1,9 @@
-// كل الكلام مع الـ database عن التذكيرات
+// All the database work for reminders
 import ReminderModel from "../../Database/Models/reminder.model.js";
 
 /**
- * "نحجز" التذكير قبل ما نبعته. لو اتحجز قبل كده، الـ unique index بيرفض (11000) ونرجّع null.
- * ده اللي بيمنع التكرار: اللي يحجز الأول هو اللي يبعت
+ * "Claims" the reminder before sending it. If it was already claimed, the unique index rejects it (11000) and we return null.
+ * This is what prevents duplicates: whoever claims first is the one who sends
  */
 export const claimReminder = async ({ team, userId, day, kind, sentBy = null, now = new Date() }) => {
   try {
@@ -23,7 +23,7 @@ export const markReminderFailed = (id, error) =>
 export const markReminderAnswered = (id) =>
   ReminderModel.updateOne({ _id: id }, { $set: { status: "answered" } });
 
-/** userId ← { first, followUp, manual }: وقت كل تذكير اتبعتله النهارده */
+/** userId → { first, followUp, manual }: when each reminder was sent to them today */
 export const remindersByUser = async (team, day) => {
   const reminders = await ReminderModel.find({ team: team._id, day }).lean();
   const byUser = new Map();
@@ -34,6 +34,6 @@ export const remindersByUser = async (team, day) => {
   return byUser;
 };
 
-/** التذكيرات اللي لسه فيها زرار (اتبعتت والشخص لسه مكتبش) */
+/** Reminders that still have a button (sent, and the person hasn't written yet) */
 export const openRemindersOf = (team, userId, day) =>
   ReminderModel.find({ team: team._id, userId, day, status: "sent" }).lean();

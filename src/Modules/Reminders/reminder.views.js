@@ -1,8 +1,8 @@
-// شكل رسايل التذكير الخاصة (Block Kit)
+// What the private reminder messages look like (Block Kit)
 import { plain, mrkdwn, escapeMrkdwn } from "../../Utils/slackText.js";
 import { dayLabel } from "../../Utils/day.js";
 
-// action_id بتاع الزرار: router.action(OPEN_STANDUP_ACTION) بيمسكه
+// The button's action_id: router.action(OPEN_STANDUP_ACTION) handles it
 export const OPEN_STANDUP_ACTION = "ourpulse_open_standup";
 
 const INTROS = {
@@ -11,11 +11,11 @@ const INTROS = {
   manual: (team) => `🔔 A reminder about today's *${team}* standup`,
 };
 
-/** رسالة التذكير: كلمتين + التاريخ + زرار يفتح الفورم */
+/** The reminder message: a short line + the date + a button that opens the form */
 export function buildReminderMessage({ team, day, kind }) {
   const intro = INTROS[kind](escapeMrkdwn(team.name));
   return {
-    text: intro.replaceAll("*", ""), // للإشعار (من غير نجوم الـ bold)
+    text: intro.replaceAll("*", ""), // for the notification (without the bold asterisks)
     blocks: [
       { type: "section", text: mrkdwn(intro) },
       { type: "context", elements: [mrkdwn(dayLabel(day))] },
@@ -25,7 +25,7 @@ export function buildReminderMessage({ team, day, kind }) {
           {
             type: "button",
             action_id: OPEN_STANDUP_ACTION,
-            value: String(team._id), // بيرجعلنا لما يدوس: كده نعرف أنهي تيم
+            value: String(team._id), // comes back to us on click: that's how we know which team
             style: "primary",
             text: plain("✍️ Write standup"),
           },
@@ -35,7 +35,7 @@ export function buildReminderMessage({ team, day, kind }) {
   };
 }
 
-/** نفس الرسالة بعد ما كتب الطابور: من غير زرار. note = سطر زيادة (زي "هيتنشر مع ملخص الساعة 12:00") */
+/** The same message after they wrote the standup: no button. note = an extra line (like "posted with the 12:00 report") */
 export function buildReminderAnsweredMessage({ team, day, note }) {
   const text = `✅ You posted today's *${escapeMrkdwn(team.name)}* standup. Thanks!${note ? `\n${note}` : ""}`;
   return {

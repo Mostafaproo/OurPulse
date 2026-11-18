@@ -17,13 +17,13 @@ import {
 
   const router = Router();
 
-  // الأوامر
-  router.command("settings", showSettingsLink); // /ourpulse settings ← لينك لصفحة Home
+  // Commands
+  router.command("settings", showSettingsLink); // /ourpulse settings → a link to the Home tab
 
-  // الـ events
-  router.event("app_home_opened", onHomeOpened); // حد فتح صفحة البوت
+  // Events
+  router.event("app_home_opened", onHomeOpened); // someone opened the bot's page
 
-  // الزراير في صفحة Home (الصلاحيات بتتشيّك جوه كل واحد)
+  // Buttons on the Home tab (each one checks permissions itself)
   router.action(ACTIONS.join, onJoinClick);
   router.action(ACTIONS.create, openCreateTeam);
   router.action(ACTIONS.settings, openTeamSettings);
@@ -31,7 +31,7 @@ import {
   router.action(ACTIONS.members, openTeamMembers);
   router.action(ACTIONS.remove, onDeleteTeam);
 
-  // الفورمز
+  // Forms
   router.view(VIEWS.settings, onTeamSettingsSubmit);
   router.view(VIEWS.questions, onQuestionsSubmit);
   router.view(VIEWS.members, onMembersSubmit);

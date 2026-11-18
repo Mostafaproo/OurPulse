@@ -1,9 +1,9 @@
-// شكل الطابور في Slack (Block Kit): الفورمز، وقراية اللي اتكتب فيها، ورسالة الـ channel.
-// كلها functions عادية: بتاخد data وترجّع objects، من غير Slack ولا database، فسهل نختبرها
+// What the standup looks like in Slack (Block Kit): the forms, reading what was entered, and the channel message.
+// All plain functions: they take data and return objects, with no Slack and no database, so they're easy to test
 import { plain, mrkdwn, escapeMrkdwn, limitText } from "../../Utils/slackText.js";
 import { dayIn, dayLabel } from "../../Utils/day.js";
 
-// callback_id: بيه الـ route بيعرف أنهي فورم اتعمله submit (router.view)
+// callback_id: how the route knows which form was submitted (router.view)
 export const VIEW_IDS = Object.freeze({
   pickTeam: "ourpulse_pick_team",
   standup: "ourpulse_standup",
@@ -13,14 +13,14 @@ export const TEAM_BLOCK = "team";
 const SELECT_ACTION = "value";
 const ANSWER_ACTION = "answer";
 
-// أقصى طول لنص section block في Slack
+// Max text length of a section block in Slack
 const SECTION_TEXT_MAX = 3000;
 
 // ---------------------------------------------------------------------------
-// الفورمز
+// Forms
 // ---------------------------------------------------------------------------
 
-/** فورم "اختار التيم" */
+/** The "pick a team" form */
 export function buildPickTeamModal(teams, intro) {
   return {
     type: "modal",
@@ -45,14 +45,14 @@ export function buildPickTeamModal(teams, intro) {
   };
 }
 
-/** الـ ID بتاع التيم اللي اتختار في فورم "اختار التيم" */
+/** The ID of the team picked in the "pick a team" form */
 export function readPickedTeamId(view) {
   return view.state.values[TEAM_BLOCK]?.[SELECT_ACTION]?.selected_option?.value;
 }
 
 /**
- * فورم الطابور: خانة لكل سؤال من أسئلة التيم.
- * لو الشخص كتب الطابور النهارده (existing)، الخانات بتتملي بإجاباته عشان يعدّلها
+ * The standup form: a field for each of the team's questions.
+ * If the person already wrote today's standup (existing), the fields are filled with their answers so they can edit them
  */
 export function buildStandupModal(team, existing, now = new Date()) {
   const previous = new Map((existing?.answers ?? []).map((a) => [a.questionKey, a.text]));
@@ -61,7 +61,7 @@ export function buildStandupModal(team, existing, now = new Date()) {
   return {
     type: "modal",
     callback_id: VIEW_IDS.standup,
-    // private_metadata = مكان نشيل فيه أي حاجة نحتاجها وقت الـ submit (مش بتظهر للمستخدم)
+    // private_metadata = a place to keep anything we need at submit time (the user doesn't see it)
     private_metadata: JSON.stringify({ teamId: String(team._id) }),
     title: plain(existing ? "Edit standup" : "Daily standup"),
     submit: plain(existing ? "Save changes" : "Send"),
@@ -73,8 +73,8 @@ export function buildStandupModal(team, existing, now = new Date()) {
       },
       ...team.questions.map((question) => ({
         type: "input",
-        block_id: question.key, // كل سؤال الـ block_id بتاعه هو الـ key بتاعه
-        optional: Boolean(question.optional), // undefined ← false صريحة
+        block_id: question.key, // each question's block_id is its key
+        optional: Boolean(question.optional), // undefined → an explicit false
         label: plain(question.label),
         element: {
           type: "plain_text_input",
@@ -90,9 +90,9 @@ export function buildStandupModal(team, existing, now = new Date()) {
 }
 
 /**
- * يقرا الإجابات من الفورم بعد الـ submit، ويرجّع:
- * - answers: جاهزة تتحفظ
- * - errors: { block_id: "رسالة" } لو فيه خانة مطلوبة فاضية (أو فيها مسافات بس)
+ * Reads the answers from the form after submit, and returns:
+ * - answers: ready to save
+ * - errors: { block_id: "message" } if a required field is empty (or only spaces)
  */
 export function readStandupAnswers(view, team) {
   const values = view.state.values;
@@ -100,7 +100,7 @@ export function readStandupAnswers(view, team) {
   const errors = {};
 
   for (const question of team.questions) {
-    // لو السؤال اتضاف للتيم بعد ما الفورم اتفتح، مش هيبقى ليه خانة: نتجاهله
+    // If the question was added to the team after the form opened, it has no field: skip it
     if (!values[question.key]) continue;
 
     const text = (values[question.key][ANSWER_ACTION]?.value ?? "").trim();
@@ -114,12 +114,12 @@ export function readStandupAnswers(view, team) {
 }
 
 // ---------------------------------------------------------------------------
-// رسالة الطابور في الـ channel
+// The standup message in the channel
 // ---------------------------------------------------------------------------
 
 /**
- * صورة واسم صاحب الطابور + إجاباته. بتتستخدم في رسالة الطابور، وفي الملخص (byPerson)
- * author = { name, avatarUrl } (من users.info)
+ * The author's avatar and name + their answers. Used in the standup message and in the report (byPerson)
+ * author = { name, avatarUrl } (from users.info)
  */
 export function standupBlocks({ team, standup, author, withTeam = true }) {
   const highlightKeys = new Set(team.questions.filter((q) => q.highlight).map((q) => q.key));
@@ -135,7 +135,7 @@ export function standupBlocks({ team, standup, author, withTeam = true }) {
     ],
   };
 
-  // الإجابات الفاضية (زي "معطلاك؟" لما مفيش) مش بتظهر
+  // Empty answers (like "blocking you?" when there's nothing) aren't shown
   const answerBlocks = standup.answers
     .filter((answer) => answer.text)
     .map((answer) => {
@@ -148,8 +148,8 @@ export function standupBlocks({ team, standup, author, withTeam = true }) {
 }
 
 /**
- * رسالة طابور شخص واحد (في الـ channel، أو رد في thread الملخص)
- * edited = true لو ده تعديل لرسالة اتنشرت قبل كده
+ * One person's standup message (in the channel, or a reply in the report thread)
+ * edited = true if this edits a message that was already posted
  */
 export function buildStandupMessage({ team, standup, author, edited = false }) {
   const footer = {
@@ -158,7 +158,7 @@ export function buildStandupMessage({ team, standup, author, edited = false }) {
   };
 
   return {
-    // text = اللي بيظهر في الإشعارات، وللناس اللي بتستخدم screen reader
+    // text = what shows in notifications, and for people using a screen reader
     text: `${author.name} posted the ${team.name} standup`,
     blocks: [...standupBlocks({ team, standup, author }), footer],
   };

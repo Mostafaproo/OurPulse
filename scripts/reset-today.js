@@ -1,9 +1,5 @@
-// أداة للتجربة بس: تمسح طوابير وتذكيرات وملخص النهارده لتيم، كأن اليوم لسه بادئ.
-// كده تقدر تجرّب التذكير والملخص أكتر من مرة في نفس اليوم.
-// ⚠️ متستخدمهاش على data حقيقية: بتمسح طوابير **كل** أعضاء التيم النهارده
-//
-// الاستخدام:  node --env-file=.env scripts/reset-today.js <team>
-// مثال:       node --env-file=.env scripts/reset-today.js testing
+// Testing tool: deletes today's standups, reminders and report for a team (⚠️ ALL members' standups: never on real data).
+// Usage: node --env-file=.env scripts/reset-today.js <team>   (e.g. testing)
 import connectDB, { disconnectDB } from "../src/config/db.js";
 import StandupModel from "../src/Database/Models/standup.model.js";
 import ReminderModel from "../src/Database/Models/reminder.model.js";

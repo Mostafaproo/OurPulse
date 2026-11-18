@@ -1,5 +1,5 @@
-// الملخص من أوله لآخره على MongoDB حقيقي (database مؤقتة بتتمسح في الآخر)، و Slack مزيف، وساعة مزيفة.
-// محتاج MongoDB شغال على 127.0.0.1:27017
+// The report end to end on a real MongoDB (a temporary database, dropped at the end), a fake Slack and a fake clock.
+// Needs MongoDB running on 127.0.0.1:27017
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -43,7 +43,7 @@ const frontend = () => findTeamByKey("frontend");
 const setReport = (fields) =>
   TeamModel.updateOne({ key: "frontend" }, { $set: Object.fromEntries(Object.entries(fields).map(([k, v]) => [`report.${k}`, v])) });
 
-/** Slack مزيف: بيسجل كل call. postError = error لأي رسالة في channel */
+/** A fake Slack: records every call. postError = an error for any message to a channel */
 function fakeClient({ postError } = {}) {
   const calls = [];
   let ts = 1;
@@ -77,7 +77,7 @@ const answers = (text, blockers = "") => [
   { questionKey: "blockers", question: "Is anything blocking you?", text: blockers },
 ];
 
-/** يكتب الطابور (بساعة مزيفة) وينشره زي ما onStandupSubmit بيعمل */
+/** Writes the standup (with a fake clock) and posts it the way onStandupSubmit does */
 async function write(client, userId, text, time, blockers = "") {
   const team = await frontend();
   const standup = await saveTodayStandup({ team, userId, answers: answers(text, blockers), now: cairo(MONDAY, time) });
@@ -109,9 +109,9 @@ test("summary + thread: nothing in the channel before 12:00, then one report wit
   assert.equal(report.status, "posted");
   assert.equal(report.details, "thread");
   const alice = await StandupModel.findOne({ userId: ALICE }).lean();
-  assert.deepEqual(alice.message, { channel: "C0FRONT", ts: "1763300000.000002" }); // الرد بتاعه في الـ thread
+  assert.deepEqual(alice.message, { channel: "C0FRONT", ts: "1763300000.000002" }); // their reply in the thread
 
-  assert.equal(await tick(client, "12:01"), 0); // مرة واحدة بس
+  assert.equal(await tick(client, "12:01"), 0); // only once
   assert.equal(client.posts().length, 3);
 });
 
@@ -119,19 +119,19 @@ test("late or edited standup after the report: a reply in the thread, and the ca
   const client = fakeClient();
   await write(client, ALICE, "login", "09:30");
   await tick(client, "12:00");
-  const cardTs = "1763300000.000001"; // أول رسالة اتبعتت = الكارت (والـ fake client بيدّي ts بالترتيب)
+  const cardTs = "1763300000.000001"; // the first message sent = the card (the fake client hands out ts values in order)
 
-  await write(client, CAROL, "tests", "12:30"); // متأخرة
+  await write(client, CAROL, "tests", "12:30"); // late
   const late = client.posts().at(-1);
   assert.equal(late.thread_ts, cardTs);
   const cardUpdate = client.updates().find((u) => u.ts === cardTs);
   assert.equal(cardUpdate.text, "📋 Frontend standup: 2 of 3 posted");
 
-  await write(client, ALICE, "login + review", "12:40"); // تعديل
+  await write(client, ALICE, "login + review", "12:40"); // an edit
   const aliceReply = client.updates().find((u) => u.ts === "1763300000.000002");
   assert.match(blocksText(aliceReply), /login \+ review/);
   assert.match(blocksText(aliceReply), /edited/);
-  assert.equal(client.posts().length, 3); // الكارت + رد أليس + رد كارول: مفيش رسايل جديدة للتعديل
+  assert.equal(client.posts().length, 3); // the card + Alice's reply + Carol's reply: no new messages for the edit
 });
 
 test("byQuestion: everything in one message, and a late standup updates that same message", async () => {
@@ -141,7 +141,7 @@ test("byQuestion: everything in one message, and a late standup updates that sam
   await write(client, BOB, "UI", "10:00");
   await tick(client, "12:00");
 
-  assert.equal(client.posts().length, 1); // مفيش thread
+  assert.equal(client.posts().length, 1); // no thread
   const report = client.posts()[0];
   assert.match(blocksText(report), /\*What did you do yesterday\?\*\n• \*ALICE\*: login\n• \*BOB\*: UI/);
 
@@ -166,7 +166,7 @@ test("async: each standup is posted right away, and at 12:00 only the card", asy
   assert.equal((await ReportModel.findOne().lean()).details, "none");
   assert.doesNotMatch(blocksText(client.posts()[1]), /thread/);
 
-  await write(client, BOB, "UI", "12:30"); // متأخر: رسالة لوحده + الكارت يتحدّث
+  await write(client, BOB, "UI", "12:30"); // late: its own message + the card is updated
   assert.equal(client.posts().length, 3);
   assert.ok(client.updates().some((u) => u.text === "📋 Frontend standup: 2 of 3 posted"));
 });
@@ -199,7 +199,7 @@ test("a report that fails is recorded and not retried every minute", async () =>
 
 test("/ourpulse report: retries a failed report, then refreshes it when called again", async () => {
   const team = await frontend();
-  const today = dayIn(team.timezone); // الأمر بيشتغل على النهارده الحقيقي
+  const today = dayIn(team.timezone); // the command works on the real today
   const failed = await claimReport({ team, day: today });
   await markReportFailed(failed._id, "not_in_channel");
 
@@ -214,7 +214,7 @@ test("/ourpulse report: retries a failed report, then refreshes it when called a
 
   await reportNow({ args: ["Frontend"], client, respond, logger: quietLogger });
   assert.match(replies.at(-1), /🔄/);
-  assert.equal(client.posts().length, 1); // اتحدّث، متبعتش تاني
+  assert.equal(client.posts().length, 1); // updated, not sent again
   assert.equal(client.updates().length, 1);
 });
 
@@ -239,7 +239,7 @@ test("summary: writing before the report sends one DM saying when it will be pos
     });
 
   await submit();
-  await submit(); // تعديل
+  await submit(); // an edit
   const dms = client.dms();
   assert.equal(dms.length, 1);
   assert.match(dms[0].text, /with the 12:00 report/);

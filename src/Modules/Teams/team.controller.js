@@ -1,4 +1,4 @@
-// /ourpulse teams و /ourpulse link <team>
+// /ourpulse teams and /ourpulse link <team>
 import { listTeams, findTeamByKey, linkChannel } from "./team.service.js";
 import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js";
 import { reportOf, describeReport } from "../Reports/report.schedule.js";
@@ -6,7 +6,7 @@ import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 
 const NO_TEAMS = `No teams yet 🤷 An admin needs to run ${cmd("npm run seed")} first`;
 
-/** /ourpulse teams: كل التيمات، والـ channel بتاعة كل واحد، ومواعيده، وأعضاءه */
+/** /ourpulse teams: all teams, with each one's channel, schedule and members */
 export const showTeams = async ({ respond }) => {
   const teams = await listTeams();
   if (teams.length === 0) return respond(NO_TEAMS);
@@ -25,8 +25,8 @@ export const showTeams = async ({ respond }) => {
 };
 
 /**
- * /ourpulse link <team>: يربط الـ channel اللي الأمر اتكتب فيها بتيم.
- * للأدمن والـ lead بتاع التيم: teamManagerOnly قبله في team.route.js
+ * /ourpulse link <team>: links the channel the command was typed in to a team.
+ * For admins and the team's lead: teamManagerOnly runs before it in team.route.js
  */
 export const linkTeamChannel = async ({ command, args, client, respond }) => {
   const team = args[0] ? await findTeamByKey(args[0]) : null;
@@ -47,10 +47,10 @@ export const linkTeamChannel = async ({ command, args, client, respond }) => {
 };
 
 /**
- * بيكتب في الـ channel إنها بقت بتاعة التيم. ده كمان **اختبار** إن البوت يقدر يكتب فيها:
- * لو مش عضو فيها نعرف دلوقتي (قبل ما نحفظ)، مش بكرة الصبح.
- * بيرجّع null لو تمام، أو كود المشكلة (not_in_channel أو channel_not_found).
- * بيستخدمه /ourpulse link، وفورم الإعدادات، وفورم التيم الجديد (الخطوة 5)
+ * Posts in the channel that it now belongs to the team. This is also a **test** that the bot can write there:
+ * if it isn't a member, we find out now (before saving), not tomorrow morning.
+ * Returns null if all is well, or the error code (not_in_channel or channel_not_found).
+ * Used by /ourpulse link, the settings form, and the new team form (step 5)
  */
 export async function announceChannel(client, channelId, teamName) {
   try {
@@ -61,7 +61,7 @@ export async function announceChannel(client, channelId, teamName) {
     return null;
   } catch (err) {
     const code = slackErrorCode(err);
-    // channel_not_found بتيجي كمان لو الـ channel private والبوت مش فيها (مش شايفها أصلاً)
+    // channel_not_found also comes back if the channel is private and the bot isn't in it (it can't see it at all)
     if (code === "not_in_channel" || code === "channel_not_found") return code;
     throw err;
   }

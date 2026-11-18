@@ -1,25 +1,25 @@
-// الإعدادات الافتراضية: التيمات والأسئلة والمواعيد اللي بتتعمل أول مرة (npm run seed).
-// بعد كده كل تيم بيتعدل لوحده (الخطوة 5: من Slack نفسه)
+// Default settings: the teams, questions and times created the first time (npm run seed).
+// After that, each team is edited on its own (step 5: from Slack itself)
 
-// مواعيد التذكير لأي تيم جديد (بتوقيت التيم)
+// Reminder times for any new team (in the team's timezone)
 export const DEFAULT_SCHEDULE = Object.freeze({
   enabled: true,
-  days: Object.freeze([0, 1, 2, 3, 4]), // الأحد للخميس (0 = الأحد، زي Date.getDay())
-  time: "10:00", // التذكير الأول
-  followUpAfterMinutes: 60, // التذكير التاني بعد قد إيه (0 = مفيش تذكير تاني)
+  days: Object.freeze([0, 1, 2, 3, 4]), // Sunday to Thursday (0 = Sunday, like Date.getDay())
+  time: "10:00", // first reminder
+  followUpAfterMinutes: 60, // minutes until the second reminder (0 = no second reminder)
 });
 
-// الملخص اليومي لأي تيم جديد (الخطوة 4)
+// Daily report for any new team (step 4)
 export const DEFAULT_REPORT = Object.freeze({
   enabled: true,
-  // summary = الطوابير تتجمع وتتنشر مرة واحدة في الميعاد. async = كل طابور يتنشر أول ما يخلص (الخطوة 2)
+  // summary = standups are collected and posted once, at the report time. async = each standup is posted as soon as it's done (step 2)
   mode: "summary",
-  time: "12:00", // بعد التذكير الأول (10:00) والتاني (11:00)
-  // thread = رسالة ملخص والطوابير ردود تحتها. byPerson = كل واحد وإجاباته. byQuestion = كل سؤال وإجابات الكل
+  time: "12:00", // after the first reminder (10:00) and the second (11:00)
+  // thread = a report message with the standups as replies under it. byPerson = each person and their answers. byQuestion = each question and everyone's answers
   style: "thread",
 });
 
-// الأسئلة لأي تيم جديد (من الـ seed، أو من "New team" في Slack)
+// Questions for any new team (from the seed, or from "New team" in Slack)
 export const DEFAULT_QUESTIONS = [
   {
     key: "yesterday",

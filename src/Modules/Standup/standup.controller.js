@@ -1,4 +1,4 @@
-// الطابور: فتح الفورم، واستلام الإجابات، والحفظ. النشر في الـ channel بقى في Reports (الخطوة 4)
+// Standup: opening the form, receiving the answers, and saving. Posting to the channel moved to Reports (step 4)
 import { listTeams, findTeamById, addMember } from "../Teams/team.service.js";
 import { findTodayStandup, saveTodayStandup } from "./standup.service.js";
 import {
@@ -17,10 +17,10 @@ import { cmd } from "../../Utils/slackText.js";
 const NO_TEAMS = `No teams yet 🤷 An admin needs to run ${cmd("npm run seed")} first`;
 
 // ---------------------------------------------------------------------------
-// 1) الأوامر: بتفتح الفورم
+// 1) Commands: they open the form
 // ---------------------------------------------------------------------------
 
-/** /ourpulse: لو الشخص في تيم واحد يفتح الفورم على طول، غير كده يسأله الأول عن التيم */
+/** /ourpulse: if the person is in one team, open the form right away; otherwise ask which team first */
 export const openStandup = async ({ command, client, respond }) => {
   const teams = await listTeams();
   if (teams.length === 0) return respond(NO_TEAMS);
@@ -38,11 +38,11 @@ export const openStandup = async ({ command, client, respond }) => {
     view = buildPickTeamModal(myTeams, "You're in more than one team. Which team is this standup for?");
   }
 
-  // trigger_id صالح 3 ثواني بس من ساعة ما الأمر اتكتب، فلازم نوصل هنا بسرعة
+  // trigger_id is valid for only 3 seconds after the command was typed, so we must get here fast
   await client.views.open({ trigger_id: command.trigger_id, view });
 };
 
-/** /ourpulse join: ينضم لتيم تاني (لو شغال مع أكتر من تيم) */
+/** /ourpulse join: join another team (for people who work with more than one team) */
 export const openJoin = async ({ command, client, respond }) => {
   const teams = await listTeams();
   if (teams.length === 0) return respond(NO_TEAMS);
@@ -57,10 +57,10 @@ export const openJoin = async ({ command, client, respond }) => {
 };
 
 // ---------------------------------------------------------------------------
-// 2) الـ submit بتاع الفورمز
+// 2) Form submissions
 // ---------------------------------------------------------------------------
 
-/** اختار تيم: نضيفه للتيم، ونبدّل نفس الـ modal بفورم الطابور (response_action: "update") */
+/** A team was picked: add the person to it, and replace the same modal with the standup form (response_action: "update") */
 export const onPickTeamSubmit = async ({ ack, body, view }) => {
   const userId = body.user.id;
   const team = await addMember(readPickedTeamId(view), userId);
@@ -72,7 +72,7 @@ export const onPickTeamSubmit = async ({ ack, body, view }) => {
   await ack({ response_action: "update", view: buildStandupModal(team, existing) });
 };
 
-/** كتب الطابور وداس "ابعت" */
+/** The standup was written and "Send" was clicked */
 export const onStandupSubmit = async ({ ack, body, view, client, logger }) => {
   const userId = body.user.id;
   const { teamId } = JSON.parse(view.private_metadata);
@@ -82,26 +82,26 @@ export const onStandupSubmit = async ({ ack, body, view, client, logger }) => {
     return notifyUser(client, userId, "This team was deleted 😕 Your standup was not saved");
   }
 
-  // التحقق لازم يحصل قبل الـ ack: ده الوقت الوحيد اللي نقدر نعرض فيه errors جوه الفورم
+  // Validation must happen before ack: that's the only time we can show errors inside the form
   const { answers, errors } = readStandupAnswers(view, team);
   if (Object.keys(errors).length > 0) {
     return ack({ response_action: "errors", errors });
   }
 
-  await ack(); // يقفل الـ modal. أي حاجة بعد كده المستخدم مش مستنيها
+  await ack(); // closes the modal. The user isn't waiting on anything after this
 
   let standup;
   let outcome;
   try {
     standup = await saveTodayStandup({ team, userId, answers });
-    outcome = await publishStandup({ client, team, standup }); // في الـ channel، أو مستني الملخص
+    outcome = await publishStandup({ client, team, standup }); // in the channel, or waiting for the report
   } catch (err) {
     logger.error(err);
     return notifyUser(client, userId, `Something went wrong and your standup may not have been saved 😕 Please try again with ${cmd("/ourpulse")}`);
   }
 
-  // رسايل التذكير اللي فيها زرار تتحول لـ ✅ (ولو مستني الملخص، تقوله هيتنشر إمتى).
-  // لوحدها في catch: لو فشلت، الطابور نفسه اتحفظ، فمش هنقوله "حصلت مشكلة"
+  // Reminder messages with a button turn into ✅ (and if it's waiting for the report, they say when it will be posted).
+  // In its own catch: if this fails, the standup itself is saved, so we won't tell them "something went wrong"
   const closed = await closeReminders({ client, logger, team, userId, day: standup.day, note: outcome.note }).catch(
     (err) => {
       logger.warn(`Could not close reminders: ${err.message}`);
@@ -109,13 +109,13 @@ export const onStandupSubmit = async ({ ack, body, view, client, logger }) => {
     },
   );
 
-  // الطابور مستني الملخص، ومفيش رسالة تذكير اتحولت لـ ✅ تقوله كده؟ نبعتله رسالة خاصة.
-  // أول مرة في اليوم بس (createdAt = updatedAt)، مش مع كل تعديل
+  // The standup is waiting for the report, and no reminder message turned ✅ to say so? Send them a private message.
+  // Only the first time in the day (createdAt = updatedAt), not on every edit
   const firstTimeToday = standup.createdAt.getTime() === standup.updatedAt.getTime();
   if (outcome.confirm && closed === 0 && firstTimeToday) {
     await notifyUser(client, userId, outcome.confirm);
   }
 
-  // صفحة Home بتاعته تتحدّث: "⏳ Not posted yet" ← "✅ Posted today" (الخطوة 5)
+  // Their Home tab is refreshed: "⏳ Not posted yet" → "✅ Posted today" (step 5)
   await publishHome(client, userId).catch((err) => logger.warn(`Could not refresh the Home tab: ${err.message}`));
 };

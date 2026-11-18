@@ -1,12 +1,12 @@
-// صفحة البوت (تاب Home) وفورمز الإعدادات (Block Kit)، وقراية اللي اتكتب فيها.
-// functions عادية: data داخلة ← object طالع، من غير Slack ولا database
+// The bot's page (Home tab) and the settings forms (Block Kit), and reading what was entered in them.
+// Plain functions: data in → object out, no Slack, no database
 import { plain, mrkdwn, cmd, escapeMrkdwn } from "../../Utils/slackText.js";
 import { WEEKDAY_NAMES } from "../../Utils/day.js";
 import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js";
 import { reportOf, describeReport } from "../Reports/report.schedule.js";
 import { OPEN_STANDUP_ACTION } from "../Reminders/reminder.views.js";
 
-// action_id بتاع كل زرار في صفحة Home
+// The action_id of each button on the Home tab
 export const ACTIONS = Object.freeze({
   join: "ourpulse_home_join",
   create: "ourpulse_team_create",
@@ -16,7 +16,7 @@ export const ACTIONS = Object.freeze({
   remove: "ourpulse_team_delete",
 });
 
-// callback_id بتاع كل فورم
+// The callback_id of each form
 export const VIEWS = Object.freeze({
   settings: "ourpulse_settings_submit",
   questions: "ourpulse_questions_submit",
@@ -24,7 +24,7 @@ export const VIEWS = Object.freeze({
   create: "ourpulse_create_submit",
 });
 
-export const MAX_QUESTIONS = 10; // نفس الحد اللي في team.model.js
+export const MAX_QUESTIONS = 10; // same limit as in team.model.js
 const FOLLOW_UP_CHOICES = [0, 15, 30, 60, 90, 120];
 const MODE_LABELS = {
   summary: "Collect them, then post everything at report time",
@@ -39,7 +39,7 @@ const STYLE_LABELS = {
 const option = (text, value) => ({ text: plain(text), value: String(value) });
 const button = (actionId, text, extra = {}) => ({ type: "button", action_id: actionId, text: plain(text), ...extra });
 
-// كل الخانات في الفورمز ليها action_id واحد ("value")، و block_id مختلف لكل خانة
+// Every field in the forms has the same action_id ("value") and its own block_id
 const input = (blockId, label, element, extra = {}) => ({
   type: "input",
   block_id: blockId,
@@ -48,18 +48,18 @@ const input = (blockId, label, element, extra = {}) => ({
   ...extra,
 });
 
-/** القيمة اللي اتكتبت أو اتختارت في خانة (أو {} لو الخانة مش في الفورم) */
+/** The value typed or picked in a field (or {} if the field isn't in the form) */
 const valueOf = (view, blockId) => view.state.values[blockId]?.value ?? {};
 
-// الوقت = خانتين: الساعة (12 AM لـ 11 PM) والدقايق (00 لـ 59)، عشان أي دقيقة تبقى قدامك تختارها.
-// (خانة الوقت بتاعة Slack، الـ timepicker، بتعرض الساعات بس: 1:00 PM و 2:00 PM...)
-const twoDigits = (n) => String(n).padStart(2, "0"); // 5 ← "05"
-const hourLabel = (hour) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`; // 0 ← "12 AM"، 13 ← "1 PM"
-// القيمة "00" لـ "23" (زي ما بنحفظ)، والكلام اللي بيظهر بنظام 12 ساعة (زي Slack)
+// A time = two fields: the hour (12 AM to 11 PM) and the minutes (00 to 59), so any minute is there to pick.
+// (Slack's own time field, the timepicker, lists whole hours only: 1:00 PM, 2:00 PM...)
+const twoDigits = (n) => String(n).padStart(2, "0"); // 5 → "05"
+const hourLabel = (hour) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`; // 0 → "12 AM", 13 → "1 PM"
+// The value is "00" to "23" (as we save it), and the label is in 12-hour format (like Slack)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => option(hourLabel(hour), twoDigits(hour)));
 const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, minute) => option(twoDigits(minute), twoDigits(minute)));
 
-/** خانتين للوقت: "<name>_hour" و "<name>_minute"، ومختار فيهم الوقت الحالي ("14:30" ← 2 PM و 30) */
+/** Two time fields, "<name>_hour" and "<name>_minute", with the current time selected ("14:30" → 2 PM and 30) */
 function timeInputs(name, label, time) {
   const [hour, minute] = time.split(":");
   return [
@@ -77,9 +77,9 @@ function timeInputs(name, label, time) {
 }
 
 /**
- * يقرا الخانتين ويرجّع "HH:mm". ولو فورم قديم كان مفتوح وقت تحديث البوت:
- * - فيه خانة الوقت القديمة ("<name>_time") ← ناخد منها
- * - مفيهوش ولا دي ولا دي ← undefined (منغيّرش الوقت)
+ * Reads both fields and returns "HH:mm". If an old form was open when the bot was updated:
+ * - it has the old time field ("<name>_time") → use that
+ * - it has neither → undefined (we don't change the time)
  */
 function readTime(view, name) {
   const hour = valueOf(view, `${name}_hour`).selected_option?.value;
@@ -89,12 +89,12 @@ function readTime(view, name) {
 }
 
 // ---------------------------------------------------------------------------
-// 1) صفحة Home
+// 1) The Home tab
 // ---------------------------------------------------------------------------
 
 /**
- * myTeams = التيمات اللي الشخص فيها، wroteTeamIds = Set بالتيمات اللي كتب طابورها النهارده،
- * manageable = التيمات اللي يقدر يعدّلها، isAdmin = أدمن الـ workspace، canJoin = فيه تيمات هو مش فيها
+ * myTeams = the teams this person is in, wroteTeamIds = a Set of the teams they wrote a standup for today,
+ * manageable = the teams they can edit, isAdmin = workspace admin, canJoin = there are teams they're not in
  */
 export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin }) {
   const blocks = [
@@ -112,7 +112,7 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
     blocks.push({
       type: "section",
       text: mrkdwn(`*${escapeMrkdwn(team.name)}* · ${posted ? "✅ Posted today" : "⏳ Not posted yet today"}`),
-      // نفس زرار رسالة التذكير (الخطوة 3): بيفتح فورم الطابور للتيم ده
+      // The same button as in the reminder message (step 3): opens the standup form for this team
       accessory: button(OPEN_STANDUP_ACTION, posted ? "✏️ Edit standup" : "✍️ Write standup", {
         value: String(team._id),
         ...(!posted && { style: "primary" }),
@@ -141,7 +141,7 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
   return { type: "home", blocks };
 }
 
-/** كارت تيم في "Manage teams": ملخص الإعدادات + زراير */
+/** A team card in "Manage teams": a settings summary + buttons */
 function teamCard(team, { isAdmin }) {
   const id = String(team._id);
   const channel = team.channelId ? `<#${team.channelId}>` : "_no channel_";
@@ -164,7 +164,7 @@ function teamCard(team, { isAdmin }) {
       button(ACTIONS.remove, "🗑️ Delete", {
         value: id,
         style: "danger",
-        // confirm = Slack نفسه بيسأل "متأكد؟" قبل ما يبعتلنا الضغطة
+        // confirm = Slack itself asks "are you sure?" before sending us the click
         confirm: {
           title: plain(`Delete ${team.name}?`),
           text: mrkdwn(`This deletes the *${escapeMrkdwn(team.name)}* team with all its standups, reminders and reports. It can't be undone.`),
@@ -176,11 +176,11 @@ function teamCard(team, { isAdmin }) {
     );
   }
 
-  // 2 blocks بس للتيم (من غير divider): صفحة Home حدها 100 block، فكده تستحمل حوالي 30 تيم
+  // Only 2 blocks per team (no divider): the Home tab is limited to 100 blocks, so this fits about 30 teams
   return [{ type: "section", text: mrkdwn(summary) }, { type: "actions", elements }];
 }
 
-/** فورم صغير فيه رسالة بس (مثلاً: "مش مسموحلك") */
+/** A small form with just a message (e.g. "you're not allowed") */
 export function buildNoticeModal(text) {
   return {
     type: "modal",
@@ -191,7 +191,7 @@ export function buildNoticeModal(text) {
 }
 
 // ---------------------------------------------------------------------------
-// 2) إعدادات التيم: الاسم، والـ channel، وأيام الشغل، والتذكير، والملخص
+// 2) Team settings: the name, channel, workdays, reminders and report
 // ---------------------------------------------------------------------------
 
 export function buildTeamSettingsModal(team) {
@@ -275,18 +275,18 @@ export function buildTeamSettingsModal(team) {
 }
 
 /**
- * يقرا فورم الإعدادات. بيرجّع:
- * - fields: جاهزة لـ $set (بأسماء بالنقطة زي "schedule.time" عشان تعدّل جوه الـ subdocument)
- * - channelId: الـ channel اللي اتختارت (أو null)
- * - errors: { block_id: "رسالة" }
+ * Reads the settings form. Returns:
+ * - fields: ready for $set (with dotted names like "schedule.time" to edit inside the subdocument)
+ * - channelId: the selected channel (or null)
+ * - errors: { block_id: "message" }
  */
 export function readTeamSettings(view) {
   const name = (valueOf(view, "name").value ?? "").trim();
   const days = (valueOf(view, "days").selected_options ?? []).map((o) => Number(o.value)).sort((a, b) => a - b);
   const remindersEnabled = (valueOf(view, "reminders_on").selected_options ?? []).length > 0;
   const reportEnabled = (valueOf(view, "report_on").selected_options ?? []).length > 0;
-  // خانات الوقت مطلوبة، فـ Slack مش هيبعت الفورم من غيرها. لو مش موجودة خالص (فورم قديم)،
-  // readTime بترجّع undefined، ومنغيّرش الوقت بدل ما نحفظ undefined
+  // The time fields are required, so Slack won't send the form without them. If they're missing entirely (an old form),
+  // readTime returns undefined, and we leave the time as it is instead of saving undefined
   const reminderTime = readTime(view, "reminder");
   const reportTime = readTime(view, "report");
 
@@ -314,7 +314,7 @@ export function readTeamSettings(view) {
 }
 
 // ---------------------------------------------------------------------------
-// 3) الأسئلة
+// 3) Questions
 // ---------------------------------------------------------------------------
 
 const QUESTION_FLAGS = [
@@ -323,8 +323,8 @@ const QUESTION_FLAGS = [
 ];
 
 /**
- * خانة لكل سؤال، وخانتين فاضيين زيادة لأسئلة جديدة (لحد 10).
- * لكل سؤال: خانة للنص، وخانة checkboxes (اختياري؟ مهم؟)
+ * A field for each question, plus two empty fields for new questions (up to 10).
+ * For each question: a text field and a checkboxes field (optional? highlight?)
  */
 export function buildQuestionsModal(team) {
   const slots = [...team.questions];
@@ -363,7 +363,7 @@ export function buildQuestionsModal(team) {
   return {
     type: "modal",
     callback_id: VIEWS.questions,
-    // الـ keys بتاعة الأسئلة الموجودة بالترتيب: كده نعرف أنهي خانة كانت أنهي سؤال (null = خانة جديدة)
+    // The keys of the existing questions, in order: so we know which field was which question (null = a new field)
     private_metadata: JSON.stringify({ teamId: String(team._id), keys: slots.map((q) => q?.key ?? null) }),
     title: plain("Questions"),
     submit: plain("Save"),
@@ -373,9 +373,9 @@ export function buildQuestionsModal(team) {
 }
 
 /**
- * يقرا فورم الأسئلة: الخانة الفاضية = السؤال اتمسح.
- * السؤال الموجود بيحتفظ بالـ key بتاعه (والـ placeholder)، والجديد بياخد key جديد عمره ما اتستخدم
- * (عشان إجابات قديمة متتربطش بسؤال جديد بالغلط)
+ * Reads the questions form: an empty field = the question was deleted.
+ * An existing question keeps its key (and placeholder), and a new one gets a fresh key that was never used
+ * (so old answers don't get linked to a new question by mistake)
  */
 export function readQuestions(view, team) {
   const { keys } = JSON.parse(view.private_metadata);
@@ -402,10 +402,10 @@ export function readQuestions(view, team) {
 }
 
 // ---------------------------------------------------------------------------
-// 4) الأعضاء والـ leads
+// 4) Members and leads
 // ---------------------------------------------------------------------------
 
-/** canEditLeads = أدمن الـ workspace بس هو اللي يختار الـ leads */
+/** canEditLeads = only a workspace admin can pick the leads */
 export function buildMembersModal(team, { canEditLeads }) {
   const leads = team.leads ?? [];
   return {
@@ -445,7 +445,7 @@ export function buildMembersModal(team, { canEditLeads }) {
   };
 }
 
-/** leads = undefined لو الخانة مش في الفورم (يعني اللي فتحه lead مش أدمن) */
+/** leads = undefined if the field isn't in the form (meaning a lead opened it, not an admin) */
 export function readMembers(view) {
   const leadsBlock = view.state.values.leads;
   return {
@@ -455,7 +455,7 @@ export function readMembers(view) {
 }
 
 // ---------------------------------------------------------------------------
-// 5) تيم جديد
+// 5) New team
 // ---------------------------------------------------------------------------
 
 export function buildCreateTeamModal() {
@@ -484,7 +484,7 @@ export function buildCreateTeamModal() {
   };
 }
 
-/** "Mobile App" ← "mobile-app" (اللي مش حروف إنجليزي أو أرقام بيبقى -) */
+/** "Mobile App" → "mobile-app" (anything that isn't an English letter or a digit becomes -) */
 export function teamKeyFrom(text) {
   return text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }

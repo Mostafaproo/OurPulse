@@ -1,22 +1,22 @@
-// شكل رسالة الملخص (Block Kit). functions عادية: data داخلة ← object طالع، من غير Slack ولا database
+// What the report message looks like (Block Kit). Plain functions: data in → object out, no Slack, no database
 import { plain, mrkdwn, escapeMrkdwn, limitText } from "../../Utils/slackText.js";
 import { dayLabel } from "../../Utils/day.js";
 import { standupBlocks } from "../Standup/standup.views.js";
 
-const MAX_BLOCKS = 50; //          أقصى عدد blocks في رسالة واحدة في Slack
-const SECTION_TEXT_MAX = 3000; //  أقصى طول لنص section
-const BLOCKER_PREVIEW = 200; //    "معطلاك؟" في الكارت بتتختصر، والكلام كله في التفاصيل
+const MAX_BLOCKS = 50; //          max blocks in one Slack message
+const SECTION_TEXT_MAX = 3000; //  max length of a section's text
+const BLOCKER_PREVIEW = 200; //    "blocking you?" is shortened in the card; the full text is in the details
 
 const nameOf = (profiles, userId) => profiles.get(userId)?.name ?? userId;
 
 /**
- * رسالة الملخص = كارت (الأرقام، ومين معطّل، ومين لسه مكتبش) + التفاصيل حسب details:
- * - "thread": التفاصيل مش هنا، هي ردود تحت الرسالة (الـ controller بيبعتها)
- * - "byPerson": كل واحد وإجاباته. لو طلعوا أكتر من 50 block، بنختصر لـ byQuestion
- * - "byQuestion": كل سؤال وإجابات الكل عليه
- * - "none": الكارت بس (async: كل طابور اتنشر لوحده)
+ * The report message = a card (the numbers, who's blocked, who hasn't written yet) + the details, based on details:
+ * - "thread": the details aren't here; they're replies under the message (the controller sends them)
+ * - "byPerson": each person and their answers. If that's more than 50 blocks, we fall back to byQuestion
+ * - "byQuestion": each question and everyone's answers to it
+ * - "none": the card only (async: each standup was posted on its own)
  *
- * profiles = Map: userId ← { name, avatarUrl }
+ * profiles = Map: userId → { name, avatarUrl }
  */
 export function buildReport({ team, day, standups, profiles, details }) {
   const card = buildCard({ team, day, standups, profiles, details });
@@ -31,12 +31,12 @@ export function buildReport({ team, day, standups, profiles, details }) {
 
   const { wrote, total } = counts(team, standups);
   return {
-    text: `📋 ${team.name} standup: ${wrote} of ${total} posted`, // للإشعار
+    text: `📋 ${team.name} standup: ${wrote} of ${total} posted`, // for the notification
     blocks: [...card, ...body],
   };
 }
 
-/** كام واحد من أعضاء التيم كتب */
+/** How many team members wrote */
 function counts(team, standups) {
   const wroteIds = new Set(standups.map((s) => s.userId));
   return {
@@ -46,12 +46,12 @@ function counts(team, standups) {
   };
 }
 
-/** الكارت: أول حاجة الـ lead بيشوفها */
+/** The card: the first thing the lead sees */
 function buildCard({ team, day, standups, profiles, details }) {
   const { wrote, total, missing } = counts(team, standups);
   const highlightKeys = new Set(team.questions.filter((q) => q.highlight).map((q) => q.key));
 
-  // كل إجابات "معطلاك؟" (والأسئلة المهمة) من الكل، في مكان واحد
+  // All the "blocking you?" answers (and other highlight questions) from everyone, in one place
   const blockers = standups.flatMap((standup) =>
     standup.answers
       .filter((answer) => answer.text && highlightKeys.has(answer.questionKey))
@@ -81,7 +81,7 @@ function buildCard({ team, day, standups, profiles, details }) {
   return blocks;
 }
 
-/** كل واحد: خط فاصل + صورته واسمه + إجاباته */
+/** Each person: a divider + their avatar and name + their answers */
 function byPersonBlocks({ team, standups, profiles }) {
   return standups.flatMap((standup) => [
     { type: "divider" },
@@ -89,7 +89,7 @@ function byPersonBlocks({ team, standups, profiles }) {
   ]);
 }
 
-/** كل سؤال: عنوانه + إجابة كل واحد في سطر */
+/** Each question: its title + each person's answer on its own line */
 function byQuestionBlocks({ team, standups, profiles }) {
   const blocks = [];
   for (const question of team.questions) {
@@ -97,7 +97,7 @@ function byQuestionBlocks({ team, standups, profiles }) {
       const answer = standup.answers.find((a) => a.questionKey === question.key && a.text);
       return answer ? [`• *${escapeMrkdwn(nameOf(profiles, standup.userId))}*: ${escapeMrkdwn(answer.text)}`] : [];
     });
-    if (lines.length === 0) continue; // سؤال محدش جاوب عليه (زي "معطلاك؟" لما مفيش): ميظهرش
+    if (lines.length === 0) continue; // a question nobody answered (like "blocking you?" when there's nothing): hidden
 
     const icon = question.highlight ? "⚠️ " : "";
     const text = `*${icon}${escapeMrkdwn(question.label)}*\n${lines.join("\n")}`;
