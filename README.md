@@ -1,26 +1,49 @@
 # OurPulse 🧍‍♂️🧍‍♀️🧍
 
-بوت Slack بيعمل **الـ daily standup** لتيمات Our Education (Testing و Frontend و Backend)، بدل ما كل واحد يكتب الـ status بإيده في الـ channel كل يوم.
+A Slack bot that runs the **daily standup** for the Our Education teams (Testing, Frontend and Backend), so nobody has to type their status into the channel by hand every day.
+
+## What does the bot do?
+
+OurPulse runs the **daily standup** in Slack, without a meeting: everyone writes what they did and what they'll do next, and the bot collects it and shows it to the whole team in one place.
+
+### How the day goes
+
+1. **Reminder:** At the team's time (e.g. 10:00 AM, Sunday to Thursday), the bot sends everyone a private message with a **✍️ Write standup** button.
+2. **Writing:** Click the button or type `/ourpulse` to open a short form with the team's questions: What did you do yesterday? What will you do today? Is anything blocking you? You can edit your answers all day.
+3. **Second reminder:** Anyone who hasn't written yet gets a second reminder an hour later.
+4. **Report:** At the report time (e.g. 12:00 PM), the bot posts one message in the team channel with how many people posted (e.g. 4 of 5), ⚠️ who needs help, who hasn't posted yet, and everyone's details. If someone writes late, the same report updates itself, with no extra messages.
+
+### Each team has its own settings
+
+Each team has its own channel, questions and schedule. From the **Home** tab on the bot's page you can change the workdays, the reminder and report times, the questions, the members and leads, and the report style: details in a thread, grouped by person, grouped by question, or each standup posted as soon as it's written.
+
+### Who can change what
+
+- **Workspace admin:** every team; can also create and delete teams and pick the leads.
+- **Lead:** their own team only (its settings, questions and members).
+- **Any member:** writes their own standup and can join a team.
+
+All the commands are in [Slack commands](#slack-commands) below.
 
 
-## الحالة
+## Status
 
-| الخطوة | الحالة |
+| Step | Status |
 |---|---|
-| 1. Slack App وأول بوت | ✅ |
-| 2. التيمات، والفورم، و MongoDB، والنشر في channel التيم | ✅ |
-| 3. المواعيد والتذكير (من الأحد للخميس 10:00، وتذكير تاني بعد ساعة) | ✅ |
-| 4. الملخص (الساعة 12:00، والطوابير في thread) | ✅ |
-| 5. الإعدادات من Slack (تبويب Home، والأدمن و lead كل تيم) | ✅ |
-| 6. التاريخ والتقارير | 🔜 |
+| 1. Slack app and first bot | ✅ |
+| 2. Teams, the form, MongoDB, and posting in the team channel | ✅ |
+| 3. Schedule and reminders (Sunday to Thursday at 10:00, a second reminder an hour later) | ✅ |
+| 4. The report (at 12:00, standups in a thread) | ✅ |
+| 5. Settings from Slack (Home tab, admins and a lead per team) | ✅ |
+| 6. History and reports | 🔜 |
 
-## التشغيل لأول مرة
+## First-time setup
 
-1. **اعمل الـ App:** افتح [api.slack.com/apps](https://api.slack.com/apps) ← **Create New App** ← **From a manifest** ← اختار الـ workspace ← تاب **YAML** ← الصق محتوى [`slack/manifest.yml`](slack/manifest.yml) ← **Create**
-2. **الـ App-level token:** في **Basic Information** ← **App-Level Tokens** ← **Generate Token and Scopes** ← اختار scope `connections:write` ← انسخ الـ token اللي بيبدأ بـ `xapp-`
-3. **التسطيب:** **Install App** ← **Install to Workspace** ← انسخ **Bot User OAuth Token** اللي بيبدأ بـ `xoxb-`
-4. **حط الاتنين في `.env`** (افتحه من VS Code مش من PowerShell). ولو MongoDB مش على `127.0.0.1:27017`، ضيف `MONGODB_URI`
-5. شغّل:
+1. **Create the app:** open [api.slack.com/apps](https://api.slack.com/apps) → **Create New App** → **From a manifest** → pick the workspace → **YAML** tab → paste the contents of [`slack/manifest.yml`](slack/manifest.yml) → **Create**
+2. **App-level token:** **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes** → add the `connections:write` scope → copy the token that starts with `xapp-`
+3. **Install:** **Install App** → **Install to Workspace** → copy the **Bot User OAuth Token** that starts with `xoxb-`
+4. **Put both tokens in `.env`** (open it from VS Code, not PowerShell). If MongoDB isn't on `127.0.0.1:27017`, add `MONGODB_URI`
+5. Run:
 
 ```powershell
 npm install
@@ -28,37 +51,35 @@ npm run seed
 npm run dev
 ```
 
-6. في Slack: اعمل channel لكل تيم، وجوه كل واحدة اكتب `/invite @OurPulse` وبعدين `/ourpulse link backend` (أو `frontend` أو `testing`)، أو اختار الـ channel من **Settings** في تبويب Home
-7. أي حد يكتب `/ourpulse` ويكتب الحالة بتاعه
-8. الإعدادات (المواعيد، والأسئلة، والأعضاء، والـ leads، وتيمات جديدة): **Apps ← OurPulse ← تبويب Home**، أو `/ourpulse settings`
+6. In Slack: create a channel for each team, and in each one type `/invite @OurPulse` and then `/ourpulse link backend` (or `frontend` or `testing`). You can also pick the channel from **Settings** in the Home tab
+7. Anyone can now type `/ourpulse` and write their standup
+8. Settings (times, questions, members, leads, new teams): **Apps → OurPulse → Home tab**, or `/ourpulse settings`
 
-> **الأيقونة:** Slack مش بياخدها من الـ manifest، بتترفع بإيدك: **Basic Information** ← **Display Information** ← **App icon** ← ارفع [`slack/icon.png`](slack/icon.png) ← **Save Changes**. (المصدر [`slack/icon.svg`](slack/icon.svg) لو حبيت تعدّل فيها.)
+> **App icon:** Slack doesn't take it from the manifest, so upload it by hand: **Basic Information** → **Display Information** → **App icon** → upload [`slack/icon.png`](slack/icon.png) → **Save Changes**. (The source is [`slack/icon.svg`](slack/icon.svg) if you want to edit it.)
 
-> **لو الـ App معمول قبل الخطوة 5:** حدّث الـ manifest (**App Manifest** ← الصق `slack/manifest.yml` ← **Save**، ولو Slack طلب **Reinstall** اعمله)، عشان تبويب Home و event `app_home_opened` يشتغلوا.
+> **If the app was created before step 5:** update the manifest (**App Manifest** → paste `slack/manifest.yml` → **Save**, and **Reinstall** if Slack asks) so the Home tab and the `app_home_opened` event work.
 
-## أوامر Slack
+## Slack commands
 
-| الأمر | بيعمل إيه |
+| Command | What it does |
 |---|---|
-| `/ourpulse` | يكتب الحالة بتاع النهارده (أو يعدّله) |
-| `/ourpulse join` | ينضم لتيم تاني |
-| `/ourpulse teams` | التيمات والـ channels، ومواعيد التذكير والملخص، والأعضاء |
-| `/ourpulse settings` | لينك لتبويب Home: تيماتك، وإدارة التيمات |
-| `/ourpulse link <team>` | **للأدمن و lead التيم:** يربط الـ channel الحالية بتيم |
-| `/ourpulse remind <team>` | **للأدمن و lead التيم:** يفكّر اللي لسه مكتبش دلوقتي |
-| `/ourpulse report <team>` | **للأدمن و lead التيم:** ينشر ملخص النهارده دلوقتي (أو يحدّثه) |
+| `/ourpulse` | Write today's standup (or edit it) |
+| `/ourpulse join` | Join another team |
+| `/ourpulse teams` | Teams and channels, reminder and report times, and members |
+| `/ourpulse settings` | A link to the Home tab: your teams, and team management |
+| `/ourpulse link <team>` | **Admins and the team's lead:** links the current channel to a team |
+| `/ourpulse remind <team>` | **Admins and the team's lead:** reminds everyone who hasn't written yet, right now |
+| `/ourpulse report <team>` | **Admins and the team's lead:** posts today's report now (or refreshes it) |
+| `/ourpulse whoami` and `/ourpulse help` | Your details, and help |
 
-**مين يعمل إيه في تبويب Home:** أي حد يكتب طابوره وينضم لتيم. **lead التيم** يغيّر إعدادات تيمه وأسئلته وأعضاءه. **أدمن الـ workspace** يعمل كل ده لأي تيم، ويحدد الـ leads، ويعمل تيمات جديدة ويمسحها.
-| `/ourpulse whoami` و `/ourpulse help` | بياناتك، والمساعدة |
+## Project commands
 
-## أوامر المشروع
-
-| الأمر | بيعمل إيه |
+| Command | What it does |
 |---|---|
-| `npm run dev` | يشغّل البوت، ويعيد تشغيله مع كل حفظ |
-| `npm start` | يشغّله من غير watch |
-| `npm run seed` | يعمل التيمات التلاتة لو مش موجودة، ويحط الإعدادات الافتراضية (التذكير والملخص والـ leads) للتيمات القديمة. آمن تشغّله أكتر من مرة |
-| `node --env-file=.env scripts/set-team.js <team> field=value ...` | يغيّر أي إعداد في تيم من الترمينال (من الخطوة 5 الأسهل تبويب Home). مثال: `frontend report.time=12:30 report.style=byQuestion`. الحقول المسموحة بتتطبع لو كتبت حاجة غلط |
-| `node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUp]` | يغيّر ميعاد تذكير تيم بس (من الخطوة 3). مثال: `testing 15:30 2` |
-| `node --env-file=.env scripts/reset-today.js <team>` | **للتجربة بس:** يمسح طوابير وتذكيرات وملخص النهارده للتيم، عشان تجرّب من الأول |
-| `npm test` | 111 اختبار (محتاج MongoDB شغالة، وبيستخدم databases مؤقتة بتتمسح في الآخر) |
+| `npm run dev` | Runs the bot and restarts it on every save |
+| `npm start` | Runs it without watch |
+| `npm run seed` | Creates the three teams if they don't exist, and gives old teams the default settings (reminders, report, leads). Safe to run more than once |
+| `node --env-file=.env scripts/set-team.js <team> field=value ...` | Changes any team setting from the terminal (since step 5, the Home tab is easier). Example: `frontend report.time=12:30 report.style=byQuestion`. Lists the allowed fields if you type a wrong one |
+| `node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUp]` | Changes only a team's reminder time (from step 3). Example: `testing 15:30 2` |
+| `node --env-file=.env scripts/reset-today.js <team>` | **Testing only:** deletes today's standups, reminders and report for the team, so you can start over |
+| `npm test` | 111 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
