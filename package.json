@@ -7,12 +7,12 @@
   "main": "index.js",
   "scripts": {
     "dev": "node --env-file=.env --watch index.js",
-    "start": "node --env-file=.env index.js",
+    "start": "node --env-file-if-exists=.env index.js",
     "test": "node --test",
     "seed": "node --env-file=.env scripts/seed.js"
   },
   "engines": {
-    "node": ">=20.6.0"
+    "node": ">=22.9.0"
   },
   "dependencies": {
     "@slack/bolt": "^5.1.0",

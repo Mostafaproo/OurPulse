@@ -77,7 +77,7 @@ npm run dev
 | Command | What it does |
 |---|---|
 | `npm run dev` | Runs the bot and restarts it on every save |
-| `npm start` | Runs it without watch |
+| `npm start` | Runs it without watch. Reads `.env` if it exists, otherwise the environment variables (that's how it runs on a server) |
 | `npm run seed` | Creates the three teams if they don't exist, and gives old teams the default settings (reminders, report, leads). Safe to run more than once |
 | `node --env-file=.env scripts/set-team.js <team> field=value ...` | Changes any team setting from the terminal (since step 5, the Home tab is easier). Example: `frontend report.time=12:30 report.style=byQuestion`. Lists the allowed fields if you type a wrong one |
 | `node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUp]` | Changes only a team's reminder time (from step 3). Example: `testing 15:30 2` |
