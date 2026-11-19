@@ -79,7 +79,17 @@ npm run dev
 | `npm run dev` | Runs the bot and restarts it on every save |
 | `npm start` | Runs it without watch. Reads `.env` if it exists, otherwise the environment variables (that's how it runs on a server) |
 | `npm run seed` | Creates the three teams if they don't exist, and gives old teams the default settings (reminders, report, leads). Safe to run more than once |
-| `node --env-file=.env scripts/set-team.js <team> field=value ...` | Changes any team setting from the terminal (since step 5, the Home tab is easier). Example: `frontend report.time=12:30 report.style=byQuestion`. Lists the allowed fields if you type a wrong one |
-| `node --env-file=.env scripts/set-schedule.js <team> <HH:mm> [followUp]` | Changes only a team's reminder time (from step 3). Example: `testing 15:30 2` |
-| `node --env-file=.env scripts/reset-today.js <team>` | **Testing only:** deletes today's standups, reminders and report for the team, so you can start over |
-| `npm test` | 111 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
+| `npm run backup` | Saves the whole database to `backups/<date_time>/`, one JSON file per collection, in about a second. No extra tools needed |
+| `npm run restore <backup>` | Puts a backup back (each collection in the backup is replaced). **Stop the bot first.** It saves the current data first, so it can be undone the same way. Without a name it lists the backups |
+| `npm test` | 117 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
+
+**Backups:**
+
+- `backups/` is git-ignored because it holds people's standups. Don't share it.
+- To back up another database (Atlas, for example), set the URI for that terminal only:
+
+  ```powershell
+  $env:MONGODB_URI = "mongodb+srv://..."; npm run backup; Remove-Item Env:MONGODB_URI
+  ```
+
+- Indexes aren't in the files: the bot creates them when it starts.
