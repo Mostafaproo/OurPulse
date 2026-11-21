@@ -7,6 +7,10 @@ import standupRouter from "./Modules/Standup/standup.route.js";
 import reminderRouter from "./Modules/Reminders/reminder.route.js";
 import reportRouter from "./Modules/Reports/report.route.js";
 import settingsRouter from "./Modules/Settings/settings.route.js";
+import historyRouter from "./Modules/History/history.route.js";
+import blockerRouter from "./Modules/Blockers/blocker.route.js";
+import weeklyRouter from "./Modules/Weekly/weekly.route.js";
+import timeOffRouter from "./Modules/TimeOff/timeoff.route.js";
 
 const bootstrap = async (app) => {
   // Database first: if it's down, there's no point accepting commands we can't save
@@ -14,7 +18,18 @@ const bootstrap = async (app) => {
 
   // Like app.use("/api/auth", authRouter) in Sara7a: all commands live under /ourpulse,
   // and each router adds its own commands, forms, buttons and events
-  mountRouters(app, "/ourpulse", [ourPulseRouter, teamRouter, standupRouter, reminderRouter, reportRouter, settingsRouter]);
+  mountRouters(app, "/ourpulse", [
+    ourPulseRouter,
+    teamRouter,
+    standupRouter,
+    reminderRouter,
+    reportRouter,
+    settingsRouter,
+    historyRouter, //  step 6
+    blockerRouter, //  step 6
+    weeklyRouter, //   step 6
+    timeOffRouter, //  step 6
+  ]);
 
   // Global error handler: any error from a form or a button that nobody caught ends up here
   app.error(async (error) => {

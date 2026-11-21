@@ -211,11 +211,13 @@ test("settings: new teams get the defaults, old teams are backfilled by the seed
     { enabled: true, days: [0, 1, 2, 3, 4], time: "10:00", followUpAfterMinutes: 60 },
   );
   assert.deepEqual({ ...frontend.report }, { enabled: true, mode: "summary", time: "12:00", style: "thread" });
+  assert.deepEqual({ ...frontend.weekly }, { enabled: true, day: 4, time: "15:00" }); // step 6
 
   await TeamModel.collection.insertOne({ key: "legacy", name: "Legacy", questions: [{ key: "q", label: "Q" }], members: [] });
-  assert.deepEqual(await backfillTeamSettings(), { schedule: 1, report: 1, leads: 1 });
+  assert.deepEqual(await backfillTeamSettings(), { schedule: 1, report: 1, leads: 1, weekly: 1 });
   const legacy = await findTeamByKey("legacy");
   assert.equal(legacy.schedule.time, "10:00");
   assert.equal(legacy.report.time, "12:00");
-  assert.deepEqual(await backfillTeamSettings(), { schedule: 0, report: 0, leads: 0 });
+  assert.equal(legacy.weekly.day, 4);
+  assert.deepEqual(await backfillTeamSettings(), { schedule: 0, report: 0, leads: 0, weekly: 0 });
 });

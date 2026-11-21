@@ -8,8 +8,10 @@ import {
   deleteTeamWithData,
 } from "../Teams/team.service.js";
 import { announceChannel } from "../Teams/team.controller.js";
-import { findTodayStandup } from "../Standup/standup.service.js";
 import { buildPickTeamModal } from "../Standup/standup.views.js";
+import { personStats, teamWeek } from "../Stats/stats.service.js";
+import { scheduleState } from "../Reminders/reminder.schedule.js";
+import { dayIn } from "../../Utils/day.js";
 import {
   buildHome,
   buildNoticeModal,
@@ -32,21 +34,33 @@ const SOMETHING_WRONG = "Something went wrong 😕 Nothing was saved. Please try
 
 // --- 1) The Home tab ---
 
-/** Builds the Home tab for this person and publishes it (views.publish). Each person sees a page made for them */
-export const publishHome = async (client, userId) => {
+/** Builds the Home tab for this person and publishes it (views.publish). Each person sees a page made for them.
+ * now = a fake clock in the tests */
+export const publishHome = async (client, userId, now = new Date()) => {
   const teams = await listTeams();
   const { isAdmin } = await getProfile(client, userId);
 
   const myTeams = teams.filter((team) => team.members.includes(userId));
-  const todays = await Promise.all(myTeams.map((team) => findTodayStandup(team, userId)));
-  const wroteTeamIds = new Set(myTeams.filter((_, i) => todays[i]).map((team) => String(team._id)));
+  const manageable = isAdmin ? teams : teams.filter((team) => isTeamLead(team, userId));
+
+  // Step 6: their streak and last 7 days in each team, and the last 7 days of each team they manage
+  const [stats, weeks] = await Promise.all([
+    Promise.all(myTeams.map((team) => personStats(team, userId, now))),
+    Promise.all(manageable.map((team) => teamWeek(team, dayIn(team.timezone, now)))),
+  ]);
+  const idOf = (team) => String(team._id);
 
   const view = buildHome({
     myTeams,
-    wroteTeamIds,
-    manageable: isAdmin ? teams : teams.filter((team) => isTeamLead(team, userId)),
+    wroteTeamIds: new Set(myTeams.filter((_, i) => stats[i].wroteToday).map(idOf)),
+    manageable,
     isAdmin,
     canJoin: teams.some((team) => !team.members.includes(userId)),
+    myStats: new Map(myTeams.map((team, i) => [idOf(team), stats[i]])),
+    teamWeeks: new Map(manageable.map((team, i) => [idOf(team), weeks[i]])),
+    offToday: stats.some((s) => s.offToday),
+    // "I'm off today" only makes sense on a workday where they still have a standup to write
+    canTakeOff: myTeams.some((team, i) => !stats[i].wroteToday && scheduleState(team, now).workday),
   });
   await client.views.publish({ user_id: userId, view });
 };

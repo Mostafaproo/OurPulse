@@ -2,8 +2,10 @@
 import { plain, mrkdwn, escapeMrkdwn } from "../../Utils/slackText.js";
 import { dayLabel } from "../../Utils/day.js";
 
-// The button's action_id: router.action(OPEN_STANDUP_ACTION) handles it
+// The buttons' action_ids: router.action(...) handles them
 export const OPEN_STANDUP_ACTION = "ourpulse_open_standup";
+export const OFF_TODAY_ACTION = "ourpulse_off_today"; // step 6: TimeOff/timeoff.route.js
+export const NOT_OFF_ACTION = "ourpulse_not_off";
 
 const INTROS = {
   first: (team) => `Good morning 👋 Time for today's *${team}* standup`,
@@ -29,8 +31,26 @@ export function buildReminderMessage({ team, day, kind }) {
             style: "primary",
             text: plain("✍️ Write standup"),
           },
+          {
+            type: "button",
+            action_id: OFF_TODAY_ACTION,
+            value: String(team._id), // the team's timezone decides which day "today" is
+            text: plain("🏖️ Off today"),
+          },
         ],
       },
+    ],
+  };
+}
+
+/** The same message after they took the day off: no buttons, no more reminders today */
+export function buildReminderOffMessage({ day }) {
+  const text = "🏖️ Enjoy your day off! No more reminders today, in any team.\n_Changed your mind? Just write your standup._";
+  return {
+    text: "Enjoy your day off! No more reminders today.",
+    blocks: [
+      { type: "section", text: mrkdwn(text) },
+      { type: "context", elements: [mrkdwn(dayLabel(day))] },
     ],
   };
 }

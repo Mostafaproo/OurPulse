@@ -13,6 +13,7 @@ try {
   if (backfilled.schedule > 0) console.log(`Added the default reminder schedule to ${backfilled.schedule} old team(s)`);
   if (backfilled.report > 0) console.log(`Added the default daily report settings to ${backfilled.report} old team(s)`);
   if (backfilled.leads > 0) console.log(`Added an empty leads list to ${backfilled.leads} old team(s)`);
+  if (backfilled.weekly > 0) console.log(`Added the default weekly summary settings to ${backfilled.weekly} old team(s)`);
 
   for (const team of await listTeams()) {
     const { schedule, report } = team;

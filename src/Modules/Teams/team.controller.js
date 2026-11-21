@@ -2,6 +2,7 @@
 import { listTeams, findTeamByKey, linkChannel } from "./team.service.js";
 import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js";
 import { reportOf, describeReport } from "../Reports/report.schedule.js";
+import { weeklyOf, describeWeekly } from "../Weekly/weekly.schedule.js";
 import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 
 const NO_TEAMS = `No teams yet 🤷 An admin needs to run ${cmd("npm run seed")} first`;
@@ -14,7 +15,7 @@ export const showTeams = async ({ respond }) => {
   const lines = teams.map((team) => {
     const channel = team.channelId ? `<#${team.channelId}>` : "_no channel linked_";
     const schedule = `⏰ ${describeSchedule(scheduleOf(team))}`;
-    const report = `📋 ${describeReport(reportOf(team))}`;
+    const report = `📋 ${describeReport(reportOf(team))}\n📊 ${describeWeekly(weeklyOf(team))}`;
     const members = team.members.length > 0
       ? team.members.map((id) => `<@${id}>`).join(" ")
       : "_no members yet_";

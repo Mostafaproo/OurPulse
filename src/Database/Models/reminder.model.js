@@ -19,8 +19,8 @@ const reminderSchema = new mongoose.Schema(
     // The reminder time comes from **the same clock** the tick uses (not createdAt):
     // so the math stays right when the tick runs with a different time (like in tests)
     sentAt: { type: Date, required: true },
-    // sending → sent → answered (wrote the standup), or failed
-    status: { type: String, enum: ["sending", "sent", "failed", "answered"], default: "sending" },
+    // sending → sent → answered (wrote the standup) or off (took the day off), or failed
+    status: { type: String, enum: ["sending", "sent", "failed", "answered", "off"], default: "sending" },
     error: { type: String, default: null }, // why it failed (like user_not_found)
     message: { type: messageRefSchema, default: null }, // the reminder message, so we can remove the button after they write
     sentBy: { type: String, default: null }, // manual: the admin who sent it

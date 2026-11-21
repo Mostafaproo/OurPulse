@@ -19,6 +19,13 @@ export const DEFAULT_REPORT = Object.freeze({
   style: "thread",
 });
 
+// Weekly summary for any new team (step 6): the last 7 days, posted in the team channel
+export const DEFAULT_WEEKLY = Object.freeze({
+  enabled: true,
+  day: 4, // Thursday (the last workday of a Sunday-to-Thursday week)
+  time: "15:00",
+});
+
 // Questions for any new team (from the seed, or from "New team" in Slack)
 export const DEFAULT_QUESTIONS = [
   {

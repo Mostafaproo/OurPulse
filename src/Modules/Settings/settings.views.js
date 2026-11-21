@@ -4,7 +4,8 @@ import { plain, mrkdwn, cmd, escapeMrkdwn } from "../../Utils/slackText.js";
 import { WEEKDAY_NAMES } from "../../Utils/day.js";
 import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js";
 import { reportOf, describeReport } from "../Reports/report.schedule.js";
-import { OPEN_STANDUP_ACTION } from "../Reminders/reminder.views.js";
+import { weeklyOf, describeWeekly } from "../Weekly/weekly.schedule.js";
+import { OPEN_STANDUP_ACTION, OFF_TODAY_ACTION, NOT_OFF_ACTION } from "../Reminders/reminder.views.js";
 
 // The action_id of each button on the Home tab
 export const ACTIONS = Object.freeze({
@@ -87,9 +88,29 @@ function readTime(view, name) {
 
 // --- 1) The Home tab ---
 
+/** "🔥 5-day streak · last 7 days: 4 of 5" (step 6), or "" when there's nothing to show yet */
+function statsLine(stats) {
+  if (!stats) return "";
+  const parts = [];
+  if (stats.streak > 0) parts.push(`🔥 ${stats.streak}-day streak`);
+  if (stats.last7.expected > 0) parts.push(`last 7 days: ${stats.last7.wrote} of ${stats.last7.expected}`);
+  return parts.length > 0 ? `\n${parts.join(" · ")}` : "";
+}
+
 /** myTeams = their teams, wroteTeamIds = Set of teams they posted for today, manageable = teams they can edit,
- * isAdmin = workspace admin, canJoin = there are teams they're not in */
-export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin }) {
+ * isAdmin = workspace admin, canJoin = there are teams they're not in.
+ * Step 6: myStats = Map teamId → personStats, teamWeeks = Map teamId → { rate, open }, offToday, canTakeOff */
+export function buildHome({
+  myTeams,
+  wroteTeamIds,
+  manageable,
+  isAdmin,
+  canJoin,
+  myStats = new Map(),
+  teamWeeks = new Map(),
+  offToday = false,
+  canTakeOff = false,
+}) {
   const blocks = [
     { type: "header", text: plain("👋 Welcome to OurPulse") },
     { type: "section", text: mrkdwn(`Your daily standup, right inside Slack. Type ${cmd("/ourpulse")} anywhere, or use the buttons below.`) },
@@ -101,20 +122,26 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
     blocks.push({ type: "section", text: mrkdwn("You're not in a team yet.") });
   }
   for (const team of myTeams) {
-    const posted = wroteTeamIds.has(String(team._id));
+    const id = String(team._id);
+    const posted = wroteTeamIds.has(id);
+    const status = posted ? "✅ Posted today" : offToday ? "🏖️ Off today" : "⏳ Not posted yet today";
     blocks.push({
       type: "section",
-      text: mrkdwn(`*${escapeMrkdwn(team.name)}* · ${posted ? "✅ Posted today" : "⏳ Not posted yet today"}`),
+      text: mrkdwn(`*${escapeMrkdwn(team.name)}* · ${status}${statsLine(myStats.get(id))}`),
       // The same button as in the reminder message (step 3): opens the standup form for this team
       accessory: button(OPEN_STANDUP_ACTION, posted ? "✏️ Edit standup" : "✍️ Write standup", {
-        value: String(team._id),
-        ...(!posted && { style: "primary" }),
+        value: id,
+        ...(!posted && !offToday && { style: "primary" }),
       }),
     });
   }
-  if (canJoin) {
-    blocks.push({ type: "actions", elements: [button(ACTIONS.join, "➕ Join a team")] });
-  }
+
+  // One block for the buttons that aren't about a single team (off is about the person: every team at once)
+  const shared = [];
+  if (canJoin) shared.push(button(ACTIONS.join, "➕ Join a team"));
+  if (offToday) shared.push(button(NOT_OFF_ACTION, "↩️ Not off after all"));
+  else if (canTakeOff) shared.push(button(OFF_TODAY_ACTION, "🏖️ I'm off today"));
+  if (shared.length > 0) blocks.push({ type: "actions", elements: shared });
 
   if (isAdmin || manageable.length > 0) {
     blocks.push(
@@ -125,7 +152,7 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
         elements: [mrkdwn(isAdmin ? "You're a workspace admin, so you can manage every team." : "You're a lead of these teams.")],
       },
     );
-    for (const team of manageable) blocks.push(...teamCard(team, { isAdmin }));
+    for (const team of manageable) blocks.push(...teamCard(team, { isAdmin, week: teamWeeks.get(String(team._id)) }));
     if (isAdmin) {
       blocks.push({ type: "actions", elements: [button(ACTIONS.create, "➕ New team", { style: "primary" })] });
     }
@@ -134,15 +161,26 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
   return { type: "home", blocks };
 }
 
-/** A team card in "Manage teams": a settings summary + buttons */
-function teamCard(team, { isAdmin }) {
+/** "📈 Last 7 days: 88% posted · 🚧 1 open blocker" (step 6) */
+function weekLine(week) {
+  if (!week) return [];
+  const rate = week.rate === null ? "no workdays yet" : `${week.rate}% posted`;
+  const open = week.open.length;
+  const blockers = open > 0 ? `🚧 ${open} open blocker${open === 1 ? "" : "s"}` : "✅ no open blockers";
+  return [`📈 Last 7 days: ${rate} · ${blockers}`];
+}
+
+/** A team card in "Manage teams": a settings summary + buttons. week = this team's last 7 days (step 6) */
+function teamCard(team, { isAdmin, week }) {
   const id = String(team._id);
   const channel = team.channelId ? `<#${team.channelId}>` : "_no channel_";
   const leads = (team.leads ?? []).length > 0 ? team.leads.map((userId) => `<@${userId}>`).join(" ") : "_none_";
   const summary = [
     `*${escapeMrkdwn(team.name)}* (${cmd(team.key)}) · ${channel}`,
+    ...weekLine(week),
     `⏰ ${describeSchedule(scheduleOf(team))}`,
     `📋 ${describeReport(reportOf(team))}`,
+    `📊 ${describeWeekly(weeklyOf(team))}`,
     `👥 ${team.members.length} member(s) · 👑 Leads: ${leads}`,
     `❓ ${team.questions.length} question(s)`,
   ].join("\n");
@@ -188,6 +226,8 @@ export function buildNoticeModal(text) {
 export function buildTeamSettingsModal(team) {
   const schedule = scheduleOf(team);
   const report = reportOf(team);
+  const weekly = weeklyOf(team);
+  const weeklyOn = option("Post a weekly summary", "on");
 
   const dayOptions = WEEKDAY_NAMES.map((name, day) => option(name, day));
   const selectedDays = dayOptions.filter((o) => schedule.days.includes(Number(o.value)));
@@ -261,6 +301,20 @@ export function buildTeamSettingsModal(team) {
         options: styleOptions,
         initial_option: styleOptions.find((o) => o.value === report.style),
       }),
+
+      { type: "header", text: plain("📊 Weekly summary") },
+      input(
+        "weekly_on",
+        "Weekly summary",
+        { type: "checkboxes", options: [weeklyOn], ...(weekly.enabled && { initial_options: [weeklyOn] }) },
+        { optional: true, hint: plain("The last 7 days in the team channel: who posted, and the blockers") },
+      ),
+      input("weekly_day", "Post it on", {
+        type: "static_select",
+        options: dayOptions,
+        initial_option: dayOptions.find((o) => Number(o.value) === weekly.day),
+      }),
+      ...timeInputs("weekly", "At", weekly.time),
     ],
   };
 }
@@ -275,6 +329,16 @@ export function readTeamSettings(view) {
   // readTime returns undefined, and we leave the time as it is instead of saving undefined
   const reminderTime = readTime(view, "reminder");
   const reportTime = readTime(view, "report");
+  // A form opened before step 6 has no weekly fields: then the weekly settings stay as they are (not switched off)
+  const weeklyDay = valueOf(view, "weekly_day").selected_option?.value;
+  const weeklyTime = readTime(view, "weekly");
+  const weekly = weeklyDay === undefined
+    ? {}
+    : {
+        "weekly.enabled": (valueOf(view, "weekly_on").selected_options ?? []).length > 0,
+        "weekly.day": Number(weeklyDay),
+        ...(weeklyTime && { "weekly.time": weeklyTime }),
+      };
 
   const errors = {};
   if (!name) errors.name = "The team needs a name";
@@ -295,6 +359,7 @@ export function readTeamSettings(view) {
       "report.mode": valueOf(view, "report_mode").selected_option?.value,
       ...(reportTime && { "report.time": reportTime }),
       "report.style": valueOf(view, "report_style").selected_option?.value,
+      ...weekly,
     },
   };
 }
@@ -302,8 +367,8 @@ export function readTeamSettings(view) {
 // --- 3) Questions ---
 
 const QUESTION_FLAGS = [
-  option("Optional (can be left empty)", "optional"),
-  option("Important (shown with ⚠️ in the report)", "highlight"),
+  option("Optional ", "optional"),
+  option("Required ", "highlight"),
 ];
 
 /** A row per question (text + optional/highlight checkboxes), plus two empty rows for new ones (up to 10) */

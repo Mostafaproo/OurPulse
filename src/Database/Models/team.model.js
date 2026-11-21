@@ -1,7 +1,7 @@
 // Team: its name, channel, questions, members and reminder times
 import mongoose from "mongoose";
 import { isValidTimeZone } from "../../Utils/day.js";
-import { DEFAULT_SCHEDULE, DEFAULT_REPORT } from "../../config/defaults.js";
+import { DEFAULT_SCHEDULE, DEFAULT_REPORT, DEFAULT_WEEKLY } from "../../config/defaults.js";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/; // "HH:mm"
 
@@ -48,6 +48,16 @@ const reportSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Weekly summary (step 6)
+const weeklySchema = new mongoose.Schema(
+  {
+    enabled: { type: Boolean, default: DEFAULT_WEEKLY.enabled },
+    day: { type: Number, default: DEFAULT_WEEKLY.day, min: 0, max: 6 },
+    time: { type: String, default: DEFAULT_WEEKLY.time, match: TIME },
+  },
+  { _id: false },
+);
+
 const teamSchema = new mongoose.Schema(
   {
     // key = the name typed in commands: /ourpulse link backend
@@ -71,6 +81,7 @@ const teamSchema = new mongoose.Schema(
     // default: () => ({}) = an empty subdocument, and Mongoose fills it with the defaults above
     schedule: { type: scheduleSchema, default: () => ({}) },
     report: { type: reportSchema, default: () => ({}) },
+    weekly: { type: weeklySchema, default: () => ({}) },
   },
   { timestamps: true },
 );

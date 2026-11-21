@@ -6,6 +6,9 @@ const HELP_TEXT = [
   `• ${cmd("/ourpulse")}: write today's standup (or edit it)`,
   `• ${cmd("/ourpulse join")}: join another team`,
   `• ${cmd("/ourpulse teams")}: teams, reminder and report times, members and leads`,
+  `• ${cmd("/ourpulse history [team]")}: past standups, by person and dates`,
+  `• ${cmd("/ourpulse blockers [team]")}: blockers that are still open`,
+  "• *🏖️ Off today:* a button in the reminder and on the Home tab (no reminders today, and the report says you're off)",
   `• ${cmd("/ourpulse settings")}: open the Home tab, where you manage teams`,
   `• ${cmd("/ourpulse whoami")}: your details as the bot sees them`,
   `• ${cmd("/ourpulse help")}: this message`,
@@ -14,6 +17,7 @@ const HELP_TEXT = [
   `• ${cmd("/ourpulse link <team>")}: link this channel to a team (e.g. ${cmd("/ourpulse link backend")})`,
   `• ${cmd("/ourpulse remind <team>")}: remind everyone in the team who hasn't written yet, now`,
   `• ${cmd("/ourpulse report <team>")}: post today's report now (or refresh it)`,
+  `• ${cmd("/ourpulse weekly <team>")}: post the weekly summary now (or refresh it)`,
   "• Team settings, questions and members: the *Home* tab of the OurPulse app",
 ].join("\n");
 

@@ -21,6 +21,21 @@ export function dayLabel(day) {
   }).format(new Date(`${day}T12:00:00Z`));
 }
 
+/** "2026-11-16" + 3 → "2026-11-19" (negative goes back). Day math on the text, at noon UTC, so no timezone can shift it */
+export function addDays(day, count) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The weekday of "2026-11-16" (0 = Sunday, like Date.getDay()) */
+export const weekdayOf = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** "Nov 16" from "2026-11-16" (short, for lists and ranges) */
+export function shortDayLabel(day) {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+}
+
 const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Full day names. Same order as Date.getDay(): 0 = Sunday */

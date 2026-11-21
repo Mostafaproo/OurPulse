@@ -4,7 +4,8 @@ import TeamModel from "../../Database/Models/team.model.js";
 import StandupModel from "../../Database/Models/standup.model.js";
 import ReminderModel from "../../Database/Models/reminder.model.js";
 import ReportModel from "../../Database/Models/report.model.js";
-import { DEFAULT_SCHEDULE, DEFAULT_REPORT } from "../../config/defaults.js";
+import WeeklyReportModel from "../../Database/Models/weeklyReport.model.js";
+import { DEFAULT_SCHEDULE, DEFAULT_REPORT, DEFAULT_WEEKLY } from "../../config/defaults.js";
 
 // lean() = returns a plain object, not a Mongoose document: lighter and faster, and we don't need save() on it
 export const listTeams = () => TeamModel.find().sort({ name: 1 }).lean();
@@ -38,13 +39,14 @@ export const updateTeam = (teamId, fields) => {
 /** A new team (create runs the validators and defaults). toObject = the same shape as lean() */
 export const createTeam = async (data) => (await TeamModel.create(data)).toObject();
 
-/** Deletes the team with its standups, reminders and reports; returns how many of each (for the admin's message) */
+/** Deletes the team with its standups, reminders and reports (daily and weekly); returns how many of each (for the admin's message) */
 export const deleteTeamWithData = async (teamId) => {
   const [team, standups, reminders, reports] = await Promise.all([
     TeamModel.deleteOne({ _id: teamId }),
     StandupModel.deleteMany({ team: teamId }),
     ReminderModel.deleteMany({ team: teamId }),
     ReportModel.deleteMany({ team: teamId }),
+    WeeklyReportModel.deleteMany({ team: teamId }),
   ]);
   return {
     team: team.deletedCount,
@@ -54,8 +56,8 @@ export const deleteTeamWithData = async (teamId) => {
   };
 };
 
-/** A small "migration": gives old teams the defaults for settings added later (schedule, report, leads), leaving set ones alone.
- * Returns how many teams were updated for each */
+/** A small "migration": gives old teams the defaults for settings added later (schedule, report, leads, weekly),
+ * leaving set ones alone. Returns how many teams were updated for each */
 export const backfillTeamSettings = async () => {
   const schedule = await TeamModel.updateMany(
     { schedule: { $exists: false } },
@@ -63,7 +65,13 @@ export const backfillTeamSettings = async () => {
   );
   const report = await TeamModel.updateMany({ report: { $exists: false } }, { $set: { report: { ...DEFAULT_REPORT } } });
   const leads = await TeamModel.updateMany({ leads: { $exists: false } }, { $set: { leads: [] } });
-  return { schedule: schedule.modifiedCount, report: report.modifiedCount, leads: leads.modifiedCount };
+  const weekly = await TeamModel.updateMany({ weekly: { $exists: false } }, { $set: { weekly: { ...DEFAULT_WEEKLY } } });
+  return {
+    schedule: schedule.modifiedCount,
+    report: report.modifiedCount,
+    leads: leads.modifiedCount,
+    weekly: weekly.modifiedCount,
+  };
 };
 
 /** Creates only the teams that don't exist. Existing teams are never touched (so your changes to them aren't lost) */

@@ -8,9 +8,10 @@ import {
   buildStandupModal,
   readStandupAnswers,
 } from "./standup.views.js";
-import { publishStandup } from "../Reports/report.controller.js";
+import { publishStandup, refreshPostedReport } from "../Reports/report.controller.js";
 import { closeReminders } from "../Reminders/reminder.controller.js";
 import { publishHome } from "../Settings/settings.controller.js";
+import { clearOff } from "../TimeOff/timeoff.service.js";
 import { notifyUser } from "../../Utils/slackUsers.js";
 import { cmd } from "../../Utils/slackText.js";
 
@@ -88,8 +89,11 @@ export const onStandupSubmit = async ({ ack, body, view, client, logger }) => {
 
   let standup;
   let outcome;
+  let wasOff = false;
   try {
     standup = await saveTodayStandup({ team, userId, answers });
+    // Writing means they're working today: a "🏖️ Off today" for this day is cancelled (step 6)
+    wasOff = await clearOff(userId, standup.day);
     outcome = await publishStandup({ client, team, standup }); // in the channel, or waiting for the report
   } catch (err) {
     logger.error(err);
@@ -110,6 +114,16 @@ export const onStandupSubmit = async ({ ack, body, view, client, logger }) => {
   const firstTimeToday = standup.createdAt.getTime() === standup.updatedAt.getTime();
   if (outcome.confirm && closed === 0 && firstTimeToday) {
     await notifyUser(client, userId, outcome.confirm);
+  }
+
+  // They were off: their other teams' posted reports showed them as "off", now they're back to "still missing" there
+  if (wasOff) {
+    const others = (await listTeams()).filter((t) => t.members.includes(userId) && String(t._id) !== String(team._id));
+    for (const other of others) {
+      await refreshPostedReport({ client, team: other, day: standup.day }).catch((err) =>
+        logger.warn(`Could not refresh the ${other.key} report: ${err.message}`),
+      );
+    }
   }
 
   // Their Home tab is refreshed: "⏳ Not posted yet" → "✅ Posted today" (step 5)

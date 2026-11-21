@@ -2,6 +2,7 @@
 // All plain functions: they take data and return objects, with no Slack and no database, so they're easy to test
 import { plain, mrkdwn, escapeMrkdwn, limitText } from "../../Utils/slackText.js";
 import { dayIn, dayLabel } from "../../Utils/day.js";
+import { highlightKeysOf, isNothing } from "../../Utils/blockers.js";
 
 // callback_id: how the route knows which form was submitted (router.view)
 export const VIEW_IDS = Object.freeze({
@@ -108,7 +109,7 @@ export function readStandupAnswers(view, team) {
 
 /** The author's avatar and name + their answers (author = { name, avatarUrl } from users.info). Also used by byPerson */
 export function standupBlocks({ team, standup, author, withTeam = true }) {
-  const highlightKeys = new Set(team.questions.filter((q) => q.highlight).map((q) => q.key));
+  const highlightKeys = highlightKeysOf(team);
   const title = withTeam
     ? `*${escapeMrkdwn(author.name)}* · *${escapeMrkdwn(team.name)}* standup`
     : `*${escapeMrkdwn(author.name)}*`;
@@ -125,7 +126,8 @@ export function standupBlocks({ team, standup, author, withTeam = true }) {
   const answerBlocks = standup.answers
     .filter((answer) => answer.text)
     .map((answer) => {
-      const icon = highlightKeys.has(answer.questionKey) ? "⚠️ " : "";
+      // ⚠️ only on a real blocker: "Is anything blocking you? No" isn't a warning (step 6)
+      const icon = highlightKeys.has(answer.questionKey) && !isNothing(answer.text) ? "⚠️ " : "";
       const text = `*${icon}${escapeMrkdwn(answer.question)}*\n${escapeMrkdwn(answer.text)}`;
       return { type: "section", text: mrkdwn(limitText(text, SECTION_TEXT_MAX)) };
     });

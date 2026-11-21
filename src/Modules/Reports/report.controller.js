@@ -5,6 +5,7 @@ import { buildStandupMessage } from "../Standup/standup.views.js";
 import { claimReport, findReport, markReportPosted, markReportFailed } from "./report.service.js";
 import { buildReport } from "./report.views.js";
 import { reportOf, reportState } from "./report.schedule.js";
+import { offUsersOn } from "../TimeOff/timeoff.service.js";
 import { getProfile, getProfiles, notifyUser } from "../../Utils/slackUsers.js";
 import { dayIn } from "../../Utils/day.js";
 import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
@@ -130,10 +131,19 @@ async function postReport({ client, logger, team, day, report, now = new Date() 
   return true;
 }
 
-/** Fetches the names and avatars of the whole team and the writers, and builds the report message */
+/** Fetches the names and avatars of the whole team and the writers, who's off, and builds the report message */
 async function buildReportFor({ client, team, day, standups, details }) {
-  const profiles = await getProfiles(client, [...team.members, ...standups.map((s) => s.userId)]);
-  return buildReport({ team, day, standups, profiles, details });
+  const [profiles, off] = await Promise.all([
+    getProfiles(client, [...team.members, ...standups.map((s) => s.userId)]),
+    offUsersOn(team.members, day),
+  ]);
+  return buildReport({ team, day, standups, profiles, details, off });
+}
+
+/** Updates the team's report for that day, if it was posted (someone took the day off, or came back: step 6) */
+export async function refreshPostedReport({ client, team, day }) {
+  const report = await findReport(team, day);
+  if (report?.status === "posted") await refreshReport({ client, team, report });
 }
 
 /** Updates the report message (someone wrote or edited late, or an admin asked) */

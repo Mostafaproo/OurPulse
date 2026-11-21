@@ -35,7 +35,8 @@ All the commands are in [Slack commands](#slack-commands) below.
 | 3. Schedule and reminders (Sunday to Thursday at 10:00, a second reminder an hour later) | ✅ |
 | 4. The report (at 12:00, standups in a thread) | ✅ |
 | 5. Settings from Slack (Home tab, admins and a lead per team) | ✅ |
-| 6. History and reports | 🔜 |
+| 6. History and reports (history, open blockers, a weekly summary, numbers on Home, 🏖️ Off today) | ✅ |
+| 7. Our extras (a draft from GitHub or Jira, Testing questions) | 🔜 |
 
 ## First-time setup
 
@@ -67,9 +68,13 @@ npm run dev
 | `/ourpulse join` | Join another team |
 | `/ourpulse teams` | Teams and channels, reminder and report times, and members |
 | `/ourpulse settings` | A link to the Home tab: your teams, and team management |
+| `/ourpulse history [team]` | Past standups in a window with filters: team, person and dates, with pages. Members and leads see their teams; admins see all |
+| `/ourpulse blockers [team]` | Blockers still open in the last 7 days, oldest first. A blocker closes when the person's next standup says nothing is blocking them |
+| **🏖️ Off today** (a button) | In the reminder and on the Home tab: no more reminders today in any team, and the report says you're off. Writing a standup undoes it |
 | `/ourpulse link <team>` | **Admins and the team's lead:** links the current channel to a team |
 | `/ourpulse remind <team>` | **Admins and the team's lead:** reminds everyone who hasn't written yet, right now |
 | `/ourpulse report <team>` | **Admins and the team's lead:** posts today's report now (or refreshes it) |
+| `/ourpulse weekly <team>` | **Admins and the team's lead:** posts the weekly summary now (or refreshes it). It's also posted by itself: Thursday at 15:00 by default, set in **Settings** |
 | `/ourpulse whoami` and `/ourpulse help` | Your details, and help |
 
 ## Project commands
@@ -81,7 +86,7 @@ npm run dev
 | `npm run seed` | Creates the three teams if they don't exist, and gives old teams the default settings (reminders, report, leads). Safe to run more than once |
 | `npm run backup` | Saves the whole database to `backups/<date_time>/`, one JSON file per collection, in about a second. No extra tools needed |
 | `npm run restore <backup>` | Puts a backup back (each collection in the backup is replaced). **Stop the bot first.** It saves the current data first, so it can be undone the same way. Without a name it lists the backups |
-| `npm test` | 117 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
+| `npm test` | 142 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
 
 **Backups:**
 

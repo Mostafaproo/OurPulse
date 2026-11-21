@@ -20,6 +20,8 @@ export const markReminderFailed = (id, error) =>
 export const markReminderAnswered = (id) =>
   ReminderModel.updateOne({ _id: id }, { $set: { status: "answered" } });
 
+export const markReminderOff = (id) => ReminderModel.updateOne({ _id: id }, { $set: { status: "off" } });
+
 /** userId → { first, followUp, manual }: when each reminder was sent to them today */
 export const remindersByUser = async (team, day) => {
   const reminders = await ReminderModel.find({ team: team._id, day }).lean();

@@ -6,6 +6,7 @@ import { disconnectDB } from "./src/config/db.js";
 import { startScheduler } from "./src/Utils/scheduler.js";
 import { runReminderTick } from "./src/Modules/Reminders/reminder.controller.js";
 import { runReportTick } from "./src/Modules/Reports/report.controller.js";
+import { runWeeklyTick } from "./src/Modules/Weekly/weekly.controller.js";
 
 const app = new App({
   token: env.slackBotToken, //    xoxb-: for calling the Web API
@@ -20,13 +21,13 @@ await app.start(); // like app.listen in Sara7a (but no port: Socket Mode)
 console.log("⚡ OurPulse is running (Socket Mode)");
 
 // The scheduler starts after Slack: it needs both (the database to know who, and Slack to send).
-// Every minute: reminders first, then the report
+// Every minute: reminders first, then the daily report, then the weekly summary (step 6)
 const scheduler = startScheduler({
   client: app.client,
   logger: app.logger,
-  jobs: [runReminderTick, runReportTick],
+  jobs: [runReminderTick, runReportTick, runWeeklyTick],
 });
-console.log("⏰ Scheduler started: reminders + daily report (checks every minute)");
+console.log("⏰ Scheduler started: reminders + daily report + weekly summary (checks every minute)");
 
 async function shutdown(signal) {
   console.log(`${signal} received, stopping the scheduler, Slack and MongoDB...`);

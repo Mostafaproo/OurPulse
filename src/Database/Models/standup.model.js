@@ -34,6 +34,8 @@ const standupSchema = new mongoose.Schema(
 
 // Only one standup per (team + person + day). Writing it again the same day updates it instead of adding another
 standupSchema.index({ team: 1, userId: 1, day: 1 }, { unique: true });
+// History, the weekly summary and the stats ask for "this team, between two days" (step 6)
+standupSchema.index({ team: 1, day: -1 });
 
 const StandupModel = mongoose.model("Standup", standupSchema);
 export default StandupModel;
