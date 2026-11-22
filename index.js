@@ -14,7 +14,7 @@ const app = new App({
   logLevel: env.logLevel,
 });
 
-await bootstrap(app); // database + routes + error handler
+await bootstrap(app, { homeBanners: env.homeBanners }); // database + routes + error handler + Home tab pictures
 
 await app.start(); // like app.listen in Sara7a (but no port: Socket Mode)
 console.log("⚡ OurPulse is running (Socket Mode)");
