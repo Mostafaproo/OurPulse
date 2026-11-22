@@ -183,6 +183,30 @@ export function buildNoticeModal(text) {
   };
 }
 
+/** The Home tab with pictures on top (slack/banner.png, or slack/card-1.png …). A link = an image uploaded to Slack,
+ * or any public https image. 2+ public links = a carousel, cards side by side; otherwise one picture under another */
+export function withBanner(view, urls) {
+  const pictures = urls.map((url, i) => ({
+    type: "image",
+    alt_text: urls.length === 1 ? BANNER_ALT : `OurPulse, picture ${i + 1} of ${urls.length}`,
+    ...(isSlackFile(url) ? { slack_file: { url } } : { image_url: url }),
+  }));
+  // A carousel card takes public links only: Slack answers "invalid slack file" for a file uploaded to Slack
+  const canCarousel = urls.length > 1 && !urls.some(isSlackFile);
+  const top = canCarousel
+    ? [{ type: "carousel", elements: pictures.map((picture) => ({ type: "card", hero_image: picture })) }]
+    : pictures;
+  return { ...view, blocks: [...top, ...view.blocks] };
+}
+
+const BANNER_ALT = "OurPulse: a reminder every morning, a quick standup form, and one report for the team";
+
+/** A file uploaded to Slack: sent as slack_file (Slack checks the bot can see it). Any other link, Slack downloads itself */
+function isSlackFile(url) {
+  const { hostname, pathname } = new URL(url);
+  return hostname === "files.slack.com" || (hostname.endsWith(".slack.com") && pathname.startsWith("/files/"));
+}
+
 // --- 2) Team settings: the name, channel, workdays, reminders and report ---
 
 export function buildTeamSettingsModal(team) {

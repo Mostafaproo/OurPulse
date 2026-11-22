@@ -21,6 +21,7 @@ import {
   readMembers,
   buildCreateTeamModal,
   readCreateTeam,
+  withBanner,
 } from "./settings.views.js";
 import { DEFAULT_QUESTIONS } from "../../config/defaults.js";
 import { getProfile, notifyUser } from "../../Utils/slackUsers.js";
@@ -48,8 +49,36 @@ export const publishHome = async (client, userId) => {
     isAdmin,
     canJoin: teams.some((team) => !team.members.includes(userId)),
   });
-  await client.views.publish({ user_id: userId, view });
+  await publishHomeView(client, userId, view);
 };
+
+// The pictures on top of the Home tab (HOME_BANNER_URL in .env), set once at start by bootstrap
+let homeBanners = [];
+let bannerRejected = false; // Slack refused the pictures: the page goes out without them until the bot restarts
+// What Slack answers for a picture it can't use (e.g. "downloading image failed" comes back as invalid_arguments)
+const PICTURE_ERRORS = ["invalid_blocks", "invalid_arguments"];
+
+export const setHomeBanner = (urls = []) => {
+  homeBanners = urls;
+  bannerRejected = false;
+};
+
+/** views.publish with the pictures on top. If Slack rejects only the pictures (bad link, no access), the page goes out without them */
+async function publishHomeView(client, userId, view) {
+  if (homeBanners.length > 0 && !bannerRejected) {
+    try {
+      return await client.views.publish({ user_id: userId, view: withBanner(view, homeBanners) });
+    } catch (err) {
+      if (!PICTURE_ERRORS.includes(err.data?.error)) throw err;
+      await client.views.publish({ user_id: userId, view }); // if this fails too, the picture wasn't the problem
+      bannerRejected = true;
+      const why = err.data.response_metadata?.messages?.join("; ") || err.message;
+      console.warn(`⚠️ Slack rejected HOME_BANNER_URL, so the Home tab is shown without it: ${why}`);
+      return;
+    }
+  }
+  await client.views.publish({ user_id: userId, view });
+}
 
 /** Slack sends app_home_opened when someone opens the bot's page (the Home tab or the Messages tab) */
 export const onHomeOpened = async ({ event, client, logger }) => {
