@@ -4,12 +4,10 @@ import { openStandup, openJoin, onPickTeamSubmit, onStandupSubmit } from "./stan
 
 const router = Router();
 
- // Commands
- router.command("", openStandup); //   /ourpulse
- router.command("join", openJoin); //  /ourpulse join
+router.command("", openStandup); // just /ourpulse
+router.command("join", openJoin);
 
- // Forms (when someone clicks submit)
- router.view(VIEW_IDS.pickTeam, onPickTeamSubmit); // "pick a team" → Next
- router.view(VIEW_IDS.standup, onStandupSubmit); //   standup form → Send
+router.view(VIEW_IDS.pickTeam, onPickTeamSubmit);
+router.view(VIEW_IDS.standup, onStandupSubmit);
 
 export default router;

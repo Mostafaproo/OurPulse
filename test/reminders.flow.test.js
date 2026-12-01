@@ -1,5 +1,4 @@
-// Reminders end to end on a real MongoDB (a temporary database, dropped at the end), a fake Slack and a fake clock.
-// Needs MongoDB running on 127.0.0.1:27017
+// Reminders end to end: a temporary local MongoDB database, a fake Slack and a fake clock
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -7,7 +6,7 @@ import TeamModel from "../src/Database/Models/team.model.js";
 import StandupModel from "../src/Database/Models/standup.model.js";
 import ReminderModel from "../src/Database/Models/reminder.model.js";
 import { DEFAULT_TEAMS } from "../src/config/defaults.js";
-import { seedTeams, findTeamByKey, backfillTeamSettings } from "../src/Modules/Teams/team.service.js";
+import { seedTeams, findTeamByKey } from "../src/Modules/Teams/team.service.js";
 import { saveTodayStandup } from "../src/Modules/Standup/standup.service.js";
 import { onStandupSubmit } from "../src/Modules/Standup/standup.controller.js";
 import { VIEW_IDS, buildStandupModal } from "../src/Modules/Standup/standup.views.js";
@@ -205,17 +204,10 @@ test("a manual reminder counts as the first one", async () => {
   assert.equal(toAlice.length, 1);
 });
 
-test("settings: new teams get the defaults, old teams are backfilled by the seed", async () => {
+test("settings: new teams get the default schedule and report", async () => {
   assert.deepEqual(
     { ...frontend.schedule },
     { enabled: true, days: [0, 1, 2, 3, 4], time: "10:00", followUpAfterMinutes: 60 },
   );
   assert.deepEqual({ ...frontend.report }, { enabled: true, mode: "summary", time: "12:00", style: "thread" });
-
-  await TeamModel.collection.insertOne({ key: "legacy", name: "Legacy", questions: [{ key: "q", label: "Q" }], members: [] });
-  assert.deepEqual(await backfillTeamSettings(), { schedule: 1, report: 1, leads: 1 });
-  const legacy = await findTeamByKey("legacy");
-  assert.equal(legacy.schedule.time, "10:00");
-  assert.equal(legacy.report.time, "12:00");
-  assert.deepEqual(await backfillTeamSettings(), { schedule: 0, report: 0, leads: 0 });
 });

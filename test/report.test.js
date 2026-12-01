@@ -1,4 +1,4 @@
-// Tests for the report timing (report.schedule.js) and its look (report.views.js): no database, no Slack
+// Report timing and layout: plain functions, no database or Slack
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reportState, reportOf, describeReport } from "../src/Modules/Reports/report.schedule.js";
@@ -51,7 +51,7 @@ test("the report does not depend on reminders being on, but can be turned off", 
   assert.equal(reportState(reportOff, cairo(MONDAY, "12:00")).due, false);
 });
 
-test("a team saved before step 4 (no report settings) gets the defaults", () => {
+test("a team without report settings gets the defaults", () => {
   assert.deepEqual(reportOf({ name: "Old" }), { ...DEFAULT_REPORT });
 });
 

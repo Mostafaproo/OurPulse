@@ -1,29 +1,27 @@
-// Schedule math: plain functions (no database, no Slack), so they're easy to test at any time we pick
+// Plain functions with no database or Slack, so tests can try any time
 import { DEFAULT_SCHEDULE } from "../../config/defaults.js";
 import { dayIn, localTime, WEEKDAY_NAMES } from "../../Utils/day.js";
 
-// If the bot was down at reminder time: send it late, but only up to two hours. After that it's pointless
+// If the bot was down at reminder time, it still sends up to 2 hours late. Later than that is pointless
 export const MAX_LATE_MINUTES = 120;
 
-/** The team's schedule. An old team without a schedule → the default (schema-on-read, lesson 25) */
 export function scheduleOf(team) {
   return { ...DEFAULT_SCHEDULE, ...(team.schedule ?? {}) };
 }
 
-/** "10:30" → 630 (minutes since midnight) */
+// "10:30" → 630
 export function toMinutes(hhmm) {
   const [hours, minutes] = hhmm.split(":").map(Number);
   return hours * 60 + minutes;
 }
 
-/** Where the team is in its schedule now: day (today in its timezone), workday, sinceStart (minutes since the first
- * reminder time; negative = not yet) and active (inside the window when any reminder can still go out) */
+// sinceStart = minutes since the first reminder time (negative = not yet).
+// active = a reminder can still go out now (10:00 + 60 + 120 → until 13:00)
 export function scheduleState(team, now = new Date()) {
   const schedule = scheduleOf(team);
   const { weekday, minutes } = localTime(team.timezone, now);
   const workday = schedule.enabled && schedule.days.includes(weekday);
   const sinceStart = minutes - toMinutes(schedule.time);
-  // The last minute anything can be sent: 10:00 + 60 + 120 = 13:00. After that there's no need to ask the database
   const windowEnd = schedule.followUpAfterMinutes + MAX_LATE_MINUTES;
   return {
     day: dayIn(team.timezone, now),
@@ -34,18 +32,14 @@ export function scheduleState(team, now = new Date()) {
   };
 }
 
-/** Which reminder this person should get now: "first", "followUp" or null (firstSentAt/followUpSentAt = sent today at) */
+// "first", "followUp" or null
 export function nextReminderKind({ state, firstSentAt, followUpSentAt, now = new Date() }) {
   const { workday, sinceStart, schedule } = state;
   if (!workday || sinceStart < 0) return null;
 
-  // 1) First reminder: from the set time, up to two hours after it
-  if (!firstSentAt) {
-    return sinceStart < MAX_LATE_MINUTES ? "first" : null;
-  }
+  if (!firstSentAt) return sinceStart < MAX_LATE_MINUTES ? "first" : null;
 
-  // 2) Second reminder: followUpAfterMinutes after the **actual** first reminder
-  //    (not after the set time: if the first one was late because of a restart, the second won't follow right behind it)
+  // Counted from when the first one was actually sent, so a late first isn't followed right away
   const wait = schedule.followUpAfterMinutes;
   if (wait > 0 && !followUpSentAt) {
     const waitedEnough = now - firstSentAt >= wait * 60_000;
@@ -56,7 +50,7 @@ export function nextReminderKind({ state, firstSentAt, followUpSentAt, now = new
   return null;
 }
 
-/** "Sunday to Thursday at 10:00 · follow-up after 60 min" */
+// "Sunday to Thursday at 10:00 · follow-up after 60 min"
 export function describeSchedule(schedule) {
   if (!schedule.enabled || schedule.days.length === 0) return "Reminders off";
 

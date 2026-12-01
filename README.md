@@ -60,9 +60,6 @@ npm run dev
 > **App icon:** Slack doesn't take it from the manifest, so upload it by hand: **Basic Information** → **Display Information** → **App icon** → upload [`slack/icon.png`](slack/icon.png) → **Save Changes**. (The source is [`slack/icon.svg`](slack/icon.svg) if you want to edit it.)
 
 > **Home tab pictures (optional):** the top of the Home tab can show the pictures in [`slack/`](slack/): the three cards ([`card-1.png`](slack/card-1.png), [`card-2.png`](slack/card-2.png), [`card-3.png`](slack/card-3.png)) or the one-picture banner above ([`banner.png`](slack/banner.png)). Send them in a **public** channel the bot is in → open each one → **⋮** → **Copy link to file** (the link has `/files/` in it) → put the links in `.env`, in order and separated by commas: `HOME_BANNER_URL=<link 1>,<link 2>,<link 3>`. Pictures uploaded to Slack show one under another. To show them **side by side** (a carousel), the links must be public `https://` image links instead: Slack refuses files uploaded to Slack inside carousel cards. If Slack can't show the pictures, the Home tab simply shows without them and the bot logs why. To change the pictures, edit [`slack/banner.html`](slack/banner.html) and draw them again with `npm run banner` (needs Edge or Chrome).
-
-> **If the app was created before step 5:** update the manifest (**App Manifest** → paste `slack/manifest.yml` → **Save**, and **Reinstall** if Slack asks) so the Home tab and the `app_home_opened` event work.
-
 ## Slack commands
 
 | Command | What it does |
@@ -82,11 +79,11 @@ npm run dev
 |---|---|
 | `npm run dev` | Runs the bot and restarts it on every save |
 | `npm start` | Runs it without watch. Reads `.env` if it exists, otherwise the environment variables (that's how it runs on a server) |
-| `npm run seed` | Creates the three teams if they don't exist, and gives old teams the default settings (reminders, report, leads). Safe to run more than once |
+| `npm run seed` | Creates the three teams if they don't exist. Safe to run more than once: it never changes existing teams |
 | `npm run banner` | Draws the Home tab pictures in `slack/` again from `slack/banner.html` (the one-picture banner and the 3 carousel cards), with Edge or Chrome |
 | `npm run backup` | Saves the whole database to `backups/<date_time>/`, one JSON file per collection, in about a second. No extra tools needed |
 | `npm run restore <backup>` | Puts a backup back (each collection in the backup is replaced). **Stop the bot first.** It saves the current data first, so it can be undone the same way. Without a name it lists the backups |
-| `npm test` | 117 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
+| `npm test` | 125 tests (needs MongoDB running; uses temporary databases that are dropped at the end) |
 
 **Backups:**
 

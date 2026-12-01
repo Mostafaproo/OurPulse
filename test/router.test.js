@@ -1,5 +1,4 @@
-// Tests for the Router (Utils/slackRouter.js), the middleware, the real routes, and help/whoami
-// No Slack: a fake app captures what gets registered, with fake ack/respond/client
+// The router, the middleware and the real routes, with a fake Slack app
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Router, mountRouters } from "../src/Utils/slackRouter.js";

@@ -28,7 +28,7 @@ features:
     display_name: OurPulse
     always_online: true
   app_home:
-    home_tab_enabled: true # Step 5: the settings page
+    home_tab_enabled: true
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   slash_commands:
@@ -46,7 +46,7 @@ oauth_config:
 settings:
   event_subscriptions:
     bot_events:
-      - app_home_opened # Step 5: someone opened the bot's page
+      - app_home_opened
   interactivity:
     is_enabled: true
   socket_mode_enabled: true

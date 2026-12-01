@@ -1,25 +1,19 @@
-// Default settings: the teams, questions and times created the first time (npm run seed).
-// After that, each team is edited on its own (step 5: from Slack itself)
+// What a new team starts with. After that, each team is edited from the Home tab
 
-// Reminder times for any new team (in the team's timezone)
 export const DEFAULT_SCHEDULE = Object.freeze({
   enabled: true,
   days: Object.freeze([0, 1, 2, 3, 4]), // Sunday to Thursday (0 = Sunday, like Date.getDay())
-  time: "10:00", // first reminder
-  followUpAfterMinutes: 60, // minutes until the second reminder (0 = no second reminder)
+  time: "10:00",
+  followUpAfterMinutes: 60, // 0 = no second reminder
 });
 
-// Daily report for any new team (step 4)
 export const DEFAULT_REPORT = Object.freeze({
   enabled: true,
-  // summary = standups are collected and posted once, at the report time. async = each standup is posted as soon as it's done (step 2)
-  mode: "summary",
-  time: "12:00", // after the first reminder (10:00) and the second (11:00)
-  // thread = a report message with the standups as replies under it. byPerson = each person and their answers. byQuestion = each question and everyone's answers
-  style: "thread",
+  mode: "summary", // summary: post everything at the report time. async: post each standup right away
+  time: "12:00",
+  style: "thread", // thread | byPerson | byQuestion
 });
 
-// Questions for any new team (from the seed, or from "New team" in Slack)
 export const DEFAULT_QUESTIONS = [
   {
     key: "yesterday",

@@ -4,6 +4,6 @@ import { reportNow } from "./report.controller.js";
 
 const router = Router();
 
-router.command("report", teamManagerOnly, reportNow); // /ourpulse report <team>  (admins and the lead)
+router.command("report", teamManagerOnly, reportNow);
 
 export default router;

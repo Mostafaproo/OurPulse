@@ -1,4 +1,3 @@
-// Settings from Slack (step 5): the Home tab, its buttons, and the forms
 import {
   listTeams,
   findTeamById,
@@ -31,9 +30,9 @@ import { escapeMrkdwn } from "../../Utils/slackText.js";
 const CHANNEL_HELP = "Add the bot to that channel first (type /invite @OurPulse in it), then save again";
 const SOMETHING_WRONG = "Something went wrong 😕 Nothing was saved. Please try again.";
 
-// --- 1) The Home tab ---
+// --- The Home tab ---
 
-/** Builds the Home tab for this person and publishes it (views.publish). Each person sees a page made for them */
+// Each person gets their own page: their teams, and the teams they can manage
 export const publishHome = async (client, userId) => {
   const teams = await listTeams();
   const { isAdmin } = await getProfile(client, userId);
@@ -52,25 +51,23 @@ export const publishHome = async (client, userId) => {
   await publishHomeView(client, userId, view);
 };
 
-// The pictures on top of the Home tab (HOME_BANNER_URL in .env), set once at start by bootstrap
+// The pictures on top (HOME_BANNER_URL). Once Slack rejects them, we stop sending them until the bot restarts
 let homeBanners = [];
-let bannerRejected = false; // Slack refused the pictures: the page goes out without them until the bot restarts
-// What Slack answers for a picture it can't use (e.g. "downloading image failed" comes back as invalid_arguments)
-const PICTURE_ERRORS = ["invalid_blocks", "invalid_arguments"];
+let bannerRejected = false;
+const PICTURE_ERRORS = ["invalid_blocks", "invalid_arguments"]; // what Slack answers for a picture it can't use
 
 export const setHomeBanner = (urls = []) => {
   homeBanners = urls;
   bannerRejected = false;
 };
 
-/** views.publish with the pictures on top. If Slack rejects only the pictures (bad link, no access), the page goes out without them */
 async function publishHomeView(client, userId, view) {
   if (homeBanners.length > 0 && !bannerRejected) {
     try {
       return await client.views.publish({ user_id: userId, view: withBanner(view, homeBanners) });
     } catch (err) {
       if (!PICTURE_ERRORS.includes(err.data?.error)) throw err;
-      await client.views.publish({ user_id: userId, view }); // if this fails too, the picture wasn't the problem
+      await client.views.publish({ user_id: userId, view }); // if this fails too, the pictures weren't the problem
       bannerRejected = true;
       const why = err.data.response_metadata?.messages?.join("; ") || err.message;
       console.warn(`⚠️ Slack rejected HOME_BANNER_URL, so the Home tab is shown without it: ${why}`);
@@ -80,9 +77,8 @@ async function publishHomeView(client, userId, view) {
   await client.views.publish({ user_id: userId, view });
 }
 
-/** Slack sends app_home_opened when someone opens the bot's page (the Home tab or the Messages tab) */
 export const onHomeOpened = async ({ event, client, logger }) => {
-  if (event.tab !== "home") return; // Messages tab: nothing to show
+  if (event.tab !== "home") return; // opening the Messages tab sends this event too
   try {
     await publishHome(client, event.user);
   } catch (err) {
@@ -90,22 +86,21 @@ export const onHomeOpened = async ({ event, client, logger }) => {
   }
 };
 
-/** After any change: refresh the page. If that fails, the change itself is saved, so we only log it */
+// The change is already saved, so a failed refresh is only logged
 const refreshHome = (client, userId, logger) =>
   publishHome(client, userId).catch((err) => logger.warn(`Could not refresh the Home tab: ${err.message}`));
 
-/** /ourpulse settings: a link to the Home tab */
+// /ourpulse settings: a link that opens the Home tab
 export const showSettingsLink = async ({ command, respond }) => {
-  // A Slack deep link: opens the bot's page straight on the Home tab
   const url = `slack://app?team=${command.team_id}&id=${command.api_app_id}&tab=home`;
   await respond(
     `⚙️ Teams and settings live on the OurPulse *Home* tab: <${url}|open it here>, or click *OurPulse* under *Apps* in the sidebar.`,
   );
 };
 
-// --- 2) The buttons on the Home tab ---
+// --- Home tab buttons ---
 
-/** Does the team exist, and can this person edit it? → { team } or { error } */
+// → { team } or { error }
 async function loadTeamForManager(client, userId, teamId) {
   const team = await findTeamById(teamId);
   if (!team) return { error: "This team no longer exists 🤷" };
@@ -115,7 +110,7 @@ async function loadTeamForManager(client, userId, teamId) {
   return { team };
 }
 
-/** A team button (Settings, Questions, Members): checks the permission **again on the server**, then opens the form */
+// Check access again: the Home tab may be old, and they may have lost access since
 const openForTeam = (buildView) => async ({ ack, body, action, client }) => {
   await ack();
   const userId = body.user.id;
@@ -130,7 +125,6 @@ export const openTeamMembers = openForTeam(async (team, { client, userId }) =>
   buildMembersModal(team, { canEditLeads: await isWorkspaceAdmin(client, userId) }),
 );
 
-/** "Join a team": the same "pick a team" form as /ourpulse join */
 export const onJoinClick = async ({ ack, body, client }) => {
   await ack();
   const teams = await listTeams();
@@ -141,7 +135,6 @@ export const onJoinClick = async ({ ack, body, client }) => {
   await client.views.open({ trigger_id: body.trigger_id, view });
 };
 
-/** "New team": admins only */
 export const openCreateTeam = async ({ ack, body, client }) => {
   await ack();
   const view = (await isWorkspaceAdmin(client, body.user.id))
@@ -150,7 +143,7 @@ export const openCreateTeam = async ({ ack, body, client }) => {
   await client.views.open({ trigger_id: body.trigger_id, view });
 };
 
-/** "Delete" (after Slack asked "are you sure?"): admins only */
+// Slack already asked "are you sure?" before sending this click
 export const onDeleteTeam = async ({ ack, body, action, client, logger }) => {
   await ack();
   const userId = body.user.id;
@@ -170,8 +163,8 @@ export const onDeleteTeam = async ({ ack, body, action, client, logger }) => {
   await refreshHome(client, userId, logger);
 };
 
-// --- 3) Form submissions ---
-// Each: check permission → validate (errors in the form) → ack → save → refresh Home. Lost permission → a message instead
+// --- Form submissions ---
+// Each one: check access → validate (errors show inside the form) → ack → save → refresh the Home tab
 
 export const onTeamSettingsSubmit = async ({ ack, body, view, client, logger }) => {
   const userId = body.user.id;
@@ -181,7 +174,6 @@ export const onTeamSettingsSubmit = async ({ ack, body, view, client, logger }) 
   const { fields, channelId, errors } = readTeamSettings(view);
   if (Object.keys(errors).length > 0) return ack({ response_action: "errors", errors });
 
-  // A new channel? Try writing in it before saving (like /ourpulse link)
   if (channelId && channelId !== team.channelId) {
     const problem = await announceChannel(client, channelId, fields.name);
     if (problem) return ack({ response_action: "errors", errors: { channel: `${CHANNEL_HELP} (${problem})` } });
@@ -210,7 +202,7 @@ export const onMembersSubmit = async ({ ack, body, view, client, logger }) => {
 
   const { members, leads } = readMembers(view);
   const fields = { members };
-  // Leads can only be changed by an admin, even if a non-admin sends this field
+  // Only an admin can change the leads, even if a lead's request includes them
   if (leads !== undefined && (await isWorkspaceAdmin(client, userId))) fields.leads = leads;
 
   await ack();
@@ -244,7 +236,7 @@ export const onCreateTeamSubmit = async ({ ack, body, view, client, logger }) =>
   });
 };
 
-/** Saves; if that fails, tells the person (the form is already closed); finally refreshes the Home tab */
+// The form is already closed, so if saving fails we tell them in a DM
 async function saveAndRefresh({ client, userId, logger, save }) {
   try {
     await save();

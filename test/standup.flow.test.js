@@ -1,5 +1,4 @@
-// The standup end to end on a real MongoDB (a temporary database, dropped at the end) and a fake Slack.
-// Needs MongoDB running on 127.0.0.1:27017
+// The standup end to end: a temporary local MongoDB database and a fake Slack
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -30,7 +29,7 @@ after(async () => {
 beforeEach(async () => {
   await Promise.all([TeamModel.deleteMany({}), StandupModel.deleteMany({})]);
   await seedTeams(DEFAULT_TEAMS);
-  // This file tests instant posting (step 2) = async mode. summary mode (the report) is in reports.flow.test.js
+  // async mode (posted right away). summary mode is tested in reports.flow.test.js
   await TeamModel.updateMany({}, { $set: { "report.mode": "async" } });
 });
 

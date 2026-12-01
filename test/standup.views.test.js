@@ -1,4 +1,4 @@
-// Tests for the forms and the standup message (standup.views.js): plain functions, no Slack, no database
+// The standup forms and message: plain functions, no database or Slack
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {

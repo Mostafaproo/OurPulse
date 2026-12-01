@@ -3,7 +3,7 @@ import { showHelp, showWhoAmI } from "./ourpulse.controller.js";
 
 const router = Router();
 
-router.command("help", showHelp); //     /ourpulse help
-router.command("whoami", showWhoAmI); // /ourpulse whoami
+router.command("help", showHelp);
+router.command("whoami", showWhoAmI);
 
 export default router;

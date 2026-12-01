@@ -1,12 +1,9 @@
-// The bot's page (Home tab) and the settings forms (Block Kit), and reading what was entered in them.
-// Plain functions: data in → object out, no Slack, no database
 import { plain, mrkdwn, cmd, escapeMrkdwn } from "../../Utils/slackText.js";
 import { WEEKDAY_NAMES } from "../../Utils/day.js";
 import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js";
 import { reportOf, describeReport } from "../Reports/report.schedule.js";
 import { OPEN_STANDUP_ACTION } from "../Reminders/reminder.views.js";
 
-// The action_id of each button on the Home tab
 export const ACTIONS = Object.freeze({
   join: "ourpulse_home_join",
   create: "ourpulse_team_create",
@@ -16,7 +13,6 @@ export const ACTIONS = Object.freeze({
   remove: "ourpulse_team_delete",
 });
 
-// The callback_id of each form
 export const VIEWS = Object.freeze({
   settings: "ourpulse_settings_submit",
   questions: "ourpulse_questions_submit",
@@ -24,7 +20,7 @@ export const VIEWS = Object.freeze({
   create: "ourpulse_create_submit",
 });
 
-export const MAX_QUESTIONS = 10; // same limit as in team.model.js
+export const MAX_QUESTIONS = 10; // same limit as team.model.js
 const FOLLOW_UP_CHOICES = [0, 15, 30, 60, 90, 120];
 const MODE_LABELS = {
   summary: "Collect them, then post everything at report time",
@@ -39,7 +35,7 @@ const STYLE_LABELS = {
 const option = (text, value) => ({ text: plain(text), value: String(value) });
 const button = (actionId, text, extra = {}) => ({ type: "button", action_id: actionId, text: plain(text), ...extra });
 
-// Every field in the forms has the same action_id ("value") and its own block_id
+// Every field uses action_id "value", so a field is found by its block_id alone
 const input = (blockId, label, element, extra = {}) => ({
   type: "input",
   block_id: blockId,
@@ -48,18 +44,14 @@ const input = (blockId, label, element, extra = {}) => ({
   ...extra,
 });
 
-/** The value typed or picked in a field (or {} if the field isn't in the form) */
 const valueOf = (view, blockId) => view.state.values[blockId]?.value ?? {};
 
-// A time = two fields: the hour (12 AM to 11 PM) and the minutes (00 to 59), so any minute is there to pick.
-// (Slack's own time field, the timepicker, lists whole hours only: 1:00 PM, 2:00 PM...)
-const twoDigits = (n) => String(n).padStart(2, "0"); // 5 → "05"
+// A time is two dropdowns, hour and minute: Slack's timepicker lists whole hours only
+const twoDigits = (n) => String(n).padStart(2, "0");
 const hourLabel = (hour) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`; // 0 → "12 AM", 13 → "1 PM"
-// The value is "00" to "23" (as we save it), and the label is in 12-hour format (like Slack)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => option(hourLabel(hour), twoDigits(hour)));
 const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, minute) => option(twoDigits(minute), twoDigits(minute)));
 
-/** Two time fields, "<name>_hour" and "<name>_minute", with the current time selected ("14:30" → 2 PM and 30) */
 function timeInputs(name, label, time) {
   const [hour, minute] = time.split(":");
   return [
@@ -76,19 +68,16 @@ function timeInputs(name, label, time) {
   ];
 }
 
-/** Reads both fields and returns "HH:mm". A form opened before a bot update: the old "<name>_time" field,
- * or undefined if neither is there (the time stays as it is) */
+// "HH:mm", or undefined if a field is missing (the time then stays as it is)
 function readTime(view, name) {
   const hour = valueOf(view, `${name}_hour`).selected_option?.value;
   const minute = valueOf(view, `${name}_minute`).selected_option?.value;
-  if (hour && minute) return `${hour}:${minute}`;
-  return valueOf(view, `${name}_time`).selected_time;
+  return hour && minute ? `${hour}:${minute}` : undefined;
 }
 
-// --- 1) The Home tab ---
+// --- Home tab ---
 
-/** myTeams = their teams, wroteTeamIds = Set of teams they posted for today, manageable = teams they can edit,
- * isAdmin = workspace admin, canJoin = there are teams they're not in */
+// wroteTeamIds = the teams they posted for today. manageable = the teams they can edit
 export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin }) {
   const blocks = [
     { type: "header", text: plain("👋 Welcome to OurPulse") },
@@ -105,7 +94,7 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
     blocks.push({
       type: "section",
       text: mrkdwn(`*${escapeMrkdwn(team.name)}* · ${posted ? "✅ Posted today" : "⏳ Not posted yet today"}`),
-      // The same button as in the reminder message (step 3): opens the standup form for this team
+      // Same button as in the reminder message
       accessory: button(OPEN_STANDUP_ACTION, posted ? "✏️ Edit standup" : "✍️ Write standup", {
         value: String(team._id),
         ...(!posted && { style: "primary" }),
@@ -134,7 +123,6 @@ export function buildHome({ myTeams, wroteTeamIds, manageable, isAdmin, canJoin 
   return { type: "home", blocks };
 }
 
-/** A team card in "Manage teams": a settings summary + buttons */
 function teamCard(team, { isAdmin }) {
   const id = String(team._id);
   const channel = team.channelId ? `<#${team.channelId}>` : "_no channel_";
@@ -157,7 +145,7 @@ function teamCard(team, { isAdmin }) {
       button(ACTIONS.remove, "🗑️ Delete", {
         value: id,
         style: "danger",
-        // confirm = Slack itself asks "are you sure?" before sending us the click
+        // Slack asks "are you sure?" before it sends us the click
         confirm: {
           title: plain(`Delete ${team.name}?`),
           text: mrkdwn(`This deletes the *${escapeMrkdwn(team.name)}* team with all its standups, reminders and reports. It can't be undone.`),
@@ -169,11 +157,11 @@ function teamCard(team, { isAdmin }) {
     );
   }
 
-  // Only 2 blocks per team (no divider): the Home tab is limited to 100 blocks, so this fits about 30 teams
+  // 2 blocks per team, no divider: the Home tab allows 100 blocks, so about 30 teams fit
   return [{ type: "section", text: mrkdwn(summary) }, { type: "actions", elements }];
 }
 
-/** A small form with just a message (e.g. "you're not allowed") */
+// A modal with just a message, like "you're not allowed"
 export function buildNoticeModal(text) {
   return {
     type: "modal",
@@ -183,15 +171,14 @@ export function buildNoticeModal(text) {
   };
 }
 
-/** The Home tab with pictures on top (slack/banner.png, or slack/card-1.png …). A link = an image uploaded to Slack,
- * or any public https image. 2+ public links = a carousel, cards side by side; otherwise one picture under another */
+// Pictures on top of the Home tab. 2+ public links show side by side (a carousel).
+// Slack refuses its own uploaded files in a carousel, so those show one under another
 export function withBanner(view, urls) {
   const pictures = urls.map((url, i) => ({
     type: "image",
     alt_text: urls.length === 1 ? BANNER_ALT : `OurPulse, picture ${i + 1} of ${urls.length}`,
     ...(isSlackFile(url) ? { slack_file: { url } } : { image_url: url }),
   }));
-  // A carousel card takes public links only: Slack answers "invalid slack file" for a file uploaded to Slack
   const canCarousel = urls.length > 1 && !urls.some(isSlackFile);
   const top = canCarousel
     ? [{ type: "carousel", elements: pictures.map((picture) => ({ type: "card", hero_image: picture })) }]
@@ -201,13 +188,13 @@ export function withBanner(view, urls) {
 
 const BANNER_ALT = "OurPulse: a reminder every morning, a quick standup form, and one report for the team";
 
-/** A file uploaded to Slack: sent as slack_file (Slack checks the bot can see it). Any other link, Slack downloads itself */
+// A file uploaded to Slack goes as slack_file. Any other link, Slack downloads itself
 function isSlackFile(url) {
   const { hostname, pathname } = new URL(url);
   return hostname === "files.slack.com" || (hostname.endsWith(".slack.com") && pathname.startsWith("/files/"));
 }
 
-// --- 2) Team settings: the name, channel, workdays, reminders and report ---
+// --- Team settings ---
 
 export function buildTeamSettingsModal(team) {
   const schedule = scheduleOf(team);
@@ -289,14 +276,12 @@ export function buildTeamSettingsModal(team) {
   };
 }
 
-/** Reads the settings form → { fields (dotted names for $set, like "schedule.time"), channelId (or null), errors } */
+// fields use dotted paths for $set, like "schedule.time"
 export function readTeamSettings(view) {
   const name = (valueOf(view, "name").value ?? "").trim();
   const days = (valueOf(view, "days").selected_options ?? []).map((o) => Number(o.value)).sort((a, b) => a - b);
   const remindersEnabled = (valueOf(view, "reminders_on").selected_options ?? []).length > 0;
   const reportEnabled = (valueOf(view, "report_on").selected_options ?? []).length > 0;
-  // The time fields are required, so Slack won't send the form without them. If they're missing entirely (an old form),
-  // readTime returns undefined, and we leave the time as it is instead of saving undefined
   const reminderTime = readTime(view, "reminder");
   const reportTime = readTime(view, "report");
 
@@ -323,14 +308,14 @@ export function readTeamSettings(view) {
   };
 }
 
-// --- 3) Questions ---
+// --- Questions ---
 
 const QUESTION_FLAGS = [
   option("Optional (can be left empty)", "optional"),
   option("Important (shown with ⚠️ in the report)", "highlight"),
 ];
 
-/** A row per question (text + optional/highlight checkboxes), plus two empty rows for new ones (up to 10) */
+// A row per question, plus 2 empty rows for new ones (10 at most)
 export function buildQuestionsModal(team) {
   const slots = [...team.questions];
   const total = Math.min(MAX_QUESTIONS, team.questions.length + 2);
@@ -368,7 +353,7 @@ export function buildQuestionsModal(team) {
   return {
     type: "modal",
     callback_id: VIEWS.questions,
-    // The keys of the existing questions, in order: so we know which field was which question (null = a new field)
+    // Each row's question key (null = new row), so on submit we know which row was which question
     private_metadata: JSON.stringify({ teamId: String(team._id), keys: slots.map((q) => q?.key ?? null) }),
     title: plain("Questions"),
     submit: plain("Save"),
@@ -377,8 +362,7 @@ export function buildQuestionsModal(team) {
   };
 }
 
-/** Reads the questions form: an empty field = deleted. Existing questions keep their key (and placeholder); new ones get
- * a never-used key, so old answers never attach to a new question */
+// An emptied row deletes its question. New questions get a fresh key, so old answers never attach to them
 export function readQuestions(view, team) {
   const { keys } = JSON.parse(view.private_metadata);
   const existing = new Map(team.questions.map((q) => [q.key, q]));
@@ -403,9 +387,9 @@ export function readQuestions(view, team) {
   return { questions, errors };
 }
 
-// --- 4) Members and leads ---
+// --- Members and leads ---
 
-/** canEditLeads = only a workspace admin can pick the leads */
+// Only admins get the leads field
 export function buildMembersModal(team, { canEditLeads }) {
   const leads = team.leads ?? [];
   return {
@@ -445,7 +429,7 @@ export function buildMembersModal(team, { canEditLeads }) {
   };
 }
 
-/** leads = undefined if the field isn't in the form (meaning a lead opened it, not an admin) */
+// leads is undefined when the form had no leads field
 export function readMembers(view) {
   const leadsBlock = view.state.values.leads;
   return {
@@ -454,7 +438,7 @@ export function readMembers(view) {
   };
 }
 
-// --- 5) New team ---
+// --- New team ---
 
 export function buildCreateTeamModal() {
   return {
@@ -482,7 +466,7 @@ export function buildCreateTeamModal() {
   };
 }
 
-/** "Mobile App" → "mobile-app" (anything that isn't an English letter or a digit becomes -) */
+// "Mobile App" → "mobile-app"
 export function teamKeyFrom(text) {
   return text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }

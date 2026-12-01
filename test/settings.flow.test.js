@@ -1,5 +1,4 @@
-// Settings from Slack (step 5) on a real MongoDB (a temporary database, dropped at the end) and a fake Slack.
-// Needs MongoDB running on 127.0.0.1:27017
+// Settings from the Home tab: a temporary local MongoDB database and a fake Slack
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";

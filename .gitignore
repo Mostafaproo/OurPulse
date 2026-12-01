@@ -1,9 +1,5 @@
 node_modules
 .env
 
-# Database backups (npm run backup): they hold people's standups
+# Database backups: they hold people's standups
 backups/
-
-# Local testing tools, never for a real database
-scripts/set-team.js
-scripts/reset-today.js

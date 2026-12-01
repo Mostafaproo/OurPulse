@@ -1,5 +1,5 @@
-// Puts a backup from backups/ back into the database. It backs up the current data first, so a restore can be undone too.
-// Usage: npm run restore <backup>   (without a name it lists the backups). Stop the bot first.
+// npm run restore <backup>: puts a backup back (stop the bot first). Without a name, it lists the backups.
+// The current data is backed up first, so a restore can be undone the same way
 import fs from "node:fs";
 import path from "node:path";
 import mongoose from "mongoose";

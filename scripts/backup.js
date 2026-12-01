@@ -1,5 +1,4 @@
-// Saves the whole database to backups/<date_time>/, one JSON file per collection. Needs no extra tools.
-// Usage: npm run backup   (another database, like Atlas: set MONGODB_URI first, see README)
+// npm run backup: saves the whole database to backups/<date_time>/, one JSON file per collection
 import path from "node:path";
 import mongoose from "mongoose";
 import connectDB, { disconnectDB } from "../src/config/db.js";

@@ -1,9 +1,6 @@
-// What the standup looks like in Slack (Block Kit): the forms, reading what was entered, and the channel message.
-// All plain functions: they take data and return objects, with no Slack and no database, so they're easy to test
-import { plain, mrkdwn, escapeMrkdwn, limitText } from "../../Utils/slackText.js";
+import { plain, mrkdwn, escapeMrkdwn, limitText, SECTION_TEXT_MAX } from "../../Utils/slackText.js";
 import { dayIn, dayLabel } from "../../Utils/day.js";
 
-// callback_id: how the route knows which form was submitted (router.view)
 export const VIEW_IDS = Object.freeze({
   pickTeam: "ourpulse_pick_team",
   standup: "ourpulse_standup",
@@ -13,12 +10,8 @@ export const TEAM_BLOCK = "team";
 const SELECT_ACTION = "value";
 const ANSWER_ACTION = "answer";
 
-// Max text length of a section block in Slack
-const SECTION_TEXT_MAX = 3000;
-
 // --- Forms ---
 
-/** The "pick a team" form */
 export function buildPickTeamModal(teams, intro) {
   return {
     type: "modal",
@@ -43,12 +36,11 @@ export function buildPickTeamModal(teams, intro) {
   };
 }
 
-/** The ID of the team picked in the "pick a team" form */
 export function readPickedTeamId(view) {
   return view.state.values[TEAM_BLOCK]?.[SELECT_ACTION]?.selected_option?.value;
 }
 
-/** The standup form: a field per team question, pre-filled with today's answers if they already wrote it (existing) */
+// One field per team question, filled with today's answers if they already wrote it
 export function buildStandupModal(team, existing, now = new Date()) {
   const previous = new Map((existing?.answers ?? []).map((a) => [a.questionKey, a.text]));
   const header = `*${escapeMrkdwn(team.name)}* team · ${dayLabel(dayIn(team.timezone, now))}`;
@@ -56,8 +48,7 @@ export function buildStandupModal(team, existing, now = new Date()) {
   return {
     type: "modal",
     callback_id: VIEW_IDS.standup,
-    // private_metadata = a place to keep anything we need at submit time (the user doesn't see it)
-    private_metadata: JSON.stringify({ teamId: String(team._id) }),
+    private_metadata: JSON.stringify({ teamId: String(team._id) }), // hidden, and sent back to us on submit
     title: plain(existing ? "Edit standup" : "Daily standup"),
     submit: plain(existing ? "Save changes" : "Send"),
     close: plain("Cancel"),
@@ -68,8 +59,8 @@ export function buildStandupModal(team, existing, now = new Date()) {
       },
       ...team.questions.map((question) => ({
         type: "input",
-        block_id: question.key, // each question's block_id is its key
-        optional: Boolean(question.optional), // undefined → an explicit false
+        block_id: question.key,
+        optional: Boolean(question.optional),
         label: plain(question.label),
         element: {
           type: "plain_text_input",
@@ -84,15 +75,14 @@ export function buildStandupModal(team, existing, now = new Date()) {
   };
 }
 
-/** Reads the submitted answers → { answers (ready to save), errors: { block_id: "message" } for empty required fields } */
+// → { answers ready to save, errors for empty required fields }
 export function readStandupAnswers(view, team) {
   const values = view.state.values;
   const answers = [];
   const errors = {};
 
   for (const question of team.questions) {
-    // If the question was added to the team after the form opened, it has no field: skip it
-    if (!values[question.key]) continue;
+    if (!values[question.key]) continue; // added to the team after this form was opened
 
     const text = (values[question.key][ANSWER_ACTION]?.value ?? "").trim();
     if (!text && !question.optional) {
@@ -106,7 +96,7 @@ export function readStandupAnswers(view, team) {
 
 // --- The standup message in the channel ---
 
-/** The author's avatar and name + their answers (author = { name, avatarUrl } from users.info). Also used by byPerson */
+// The author's avatar and name, then their answers. Also used by the byPerson report
 export function standupBlocks({ team, standup, author, withTeam = true }) {
   const highlightKeys = new Set(team.questions.filter((q) => q.highlight).map((q) => q.key));
   const title = withTeam
@@ -121,9 +111,8 @@ export function standupBlocks({ team, standup, author, withTeam = true }) {
     ],
   };
 
-  // Empty answers (like "blocking you?" when there's nothing) aren't shown
   const answerBlocks = standup.answers
-    .filter((answer) => answer.text)
+    .filter((answer) => answer.text) // skip empty answers, like "no blockers"
     .map((answer) => {
       const icon = highlightKeys.has(answer.questionKey) ? "⚠️ " : "";
       const text = `*${icon}${escapeMrkdwn(answer.question)}*\n${escapeMrkdwn(answer.text)}`;
@@ -133,7 +122,6 @@ export function standupBlocks({ team, standup, author, withTeam = true }) {
   return [header, ...answerBlocks];
 }
 
-/** One person's standup message (in the channel, or a reply in the report thread); edited = it updates a posted message */
 export function buildStandupMessage({ team, standup, author, edited = false }) {
   const footer = {
     type: "context",
@@ -141,8 +129,7 @@ export function buildStandupMessage({ team, standup, author, edited = false }) {
   };
 
   return {
-    // text = what shows in notifications, and for people using a screen reader
-    text: `${author.name} posted the ${team.name} standup`,
+    text: `${author.name} posted the ${team.name} standup`, // shown in notifications
     blocks: [...standupBlocks({ team, standup, author }), footer],
   };
 }

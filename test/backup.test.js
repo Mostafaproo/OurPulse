@@ -1,5 +1,4 @@
-// Backup and restore on a real MongoDB (a temporary database, dropped at the end) and a temporary folder.
-// Needs MongoDB running on 127.0.0.1:27017
+// Backup and restore on a temporary local MongoDB database and a temporary folder
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";

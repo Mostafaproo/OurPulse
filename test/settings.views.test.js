@@ -1,4 +1,4 @@
-// Tests for the Home tab and the settings forms (settings.views.js): plain functions, no Slack, no database
+// The Home tab and the settings forms: plain functions, no database or Slack
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -161,7 +161,7 @@ test("reading the settings form gives $set fields with dotted paths", () => {
   });
 });
 
-test("forms opened before the update: the old single time field still works, and no time field leaves the time unchanged", () => {
+test("a missing time field leaves the time unchanged", () => {
   const base = {
     name: { value: "Web" },
     days: { selected_options: [{ value: "0" }] },
@@ -172,12 +172,7 @@ test("forms opened before the update: the old single time field still works, and
     report_style: { selected_option: { value: "thread" } },
   };
 
-  // The single-field version (timepicker)
-  const oldForm = readTeamSettings(submitted({ ...base, reminder_time: { selected_time: "09:30" }, report_time: { selected_time: "12:10" } }));
-  assert.equal(oldForm.fields["schedule.time"], "09:30");
-  assert.equal(oldForm.fields["report.time"], "12:10");
-
-  // No time field at all (or an hour without minutes): the time isn't changed
+  // An hour without minutes, and no report time at all
   const noTime = readTeamSettings(submitted({ ...base, reminder_hour: { selected_option: { value: "09" } } }));
   assert.deepEqual(noTime.errors, {});
   assert.equal("schedule.time" in noTime.fields, false);

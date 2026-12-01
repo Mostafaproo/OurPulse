@@ -1,5 +1,5 @@
-// Everything posted in the team channel: the standup itself, the daily report, and /ourpulse report
-import { listTeams, findTeamByKey } from "../Teams/team.service.js";
+import { listTeams } from "../Teams/team.service.js";
+import { teamFromArgs } from "../Teams/team.controller.js";
 import { standupsOfDay, setStandupMessage } from "../Standup/standup.service.js";
 import { buildStandupMessage } from "../Standup/standup.views.js";
 import { claimReport, findReport, markReportPosted, markReportFailed } from "./report.service.js";
@@ -9,13 +9,13 @@ import { getProfile, getProfiles, notifyUser } from "../../Utils/slackUsers.js";
 import { dayIn } from "../../Utils/day.js";
 import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 
-// errors that mean "we can't write in this channel" (not a bug in the code)
+// Slack errors that mean the bot can't write in the channel
 const CHANNEL_ERRORS = ["not_in_channel", "channel_not_found", "is_archived"];
 
-// --- 1) After someone writes (or edits) their standup (standup.controller.js) ---
+// --- Posting one standup ---
 
-/** Posts the standup by team mode: async → now; summary → with the report (if late: a thread reply or a report update).
- * Returns { note, confirm } when it waits for the report, so we can tell the person when it will be posted */
+// async mode: post it now. summary mode: wait for the report, or if the report is already out,
+// add it to the thread and update the card. Returns { note, confirm } while it waits
 export const publishStandup = async ({ client, team, standup }) => {
   if (!team.channelId) {
     await notifyUser(
@@ -55,7 +55,7 @@ export const publishStandup = async ({ client, team, standup }) => {
   return {};
 };
 
-/** One person's standup message: postMessage the first time (a thread reply if threadTs), then update it by its saved ts */
+// Posts the standup the first time (as a thread reply if threadTs is given), then updates that same message
 async function upsertStandupMessage({ client, team, standup, threadTs }) {
   const author = await getProfile(client, standup.userId);
   const message = buildStandupMessage({ team, standup, author, edited: Boolean(standup.message) });
@@ -66,22 +66,21 @@ async function upsertStandupMessage({ client, team, standup, threadTs }) {
       await client.chat.update({ channel: old.channel, ts: old.ts, ...message });
       return;
     } catch (err) {
-      // If someone deleted the old message from the channel, send a new one
-      if (slackErrorCode(err) !== "message_not_found") throw err;
+      if (slackErrorCode(err) !== "message_not_found") throw err; // someone deleted it: post a new one
     }
   }
 
   const posted = await client.chat.postMessage({
     channel: team.channelId,
-    ...(threadTs && { thread_ts: threadTs }), // thread_ts = this message is a reply to that message
+    ...(threadTs && { thread_ts: threadTs }),
     ...message,
   });
   await setStandupMessage(standup._id, { channel: posted.channel, ts: posted.ts });
 }
 
-// --- 2) The report ---
+// --- The daily report ---
 
-/** Every minute (Utils/scheduler.js): is a report due? Returns how many reports were posted */
+// Runs every minute: posts the reports that are due. Returns how many were posted
 export const runReportTick = async ({ client, logger, now = new Date() }) => {
   let posted = 0;
   for (const team of await listTeams()) {
@@ -89,14 +88,14 @@ export const runReportTick = async ({ client, logger, now = new Date() }) => {
     if (!state.due || !team.channelId || team.members.length === 0) continue;
 
     const report = await claimReport({ team, day: state.day });
-    if (!report) continue; // already posted (or attempted) today
+    if (!report) continue; // already posted (or tried) today
 
     if (await postReport({ client, logger, team, day: state.day, report, now })) posted++;
   }
   return posted;
 };
 
-/** Posts the report message, then the standups as thread replies (for the thread style). Returns true if posted */
+// Posts the card, then (thread style) each standup as a reply. Returns true if the card went out
 async function postReport({ client, logger, team, day, report, now = new Date() }) {
   const settings = reportOf(team);
   const details = settings.mode === "async" ? "none" : settings.style;
@@ -108,14 +107,13 @@ async function postReport({ client, logger, team, day, report, now = new Date() 
     posted = await client.chat.postMessage({ channel: team.channelId, ...message });
     await markReportPosted(report._id, { message: { channel: posted.channel, ts: posted.ts }, details, now });
   } catch (err) {
-    // Failed: record the reason and don't retry every minute. An admin can retry with /ourpulse report
+    // Not retried every minute. /ourpulse report can retry it
     const reason = slackErrorCode(err) ?? err.message;
     await markReportFailed(report._id, reason);
     logger.warn(`Could not post report for ${team.key} (${day}): ${reason}`);
     return false;
   }
 
-  // The report is out. If one reply fails, the rest carry on (and the report itself won't be posted again)
   if (details === "thread") {
     for (const standup of standups) {
       try {
@@ -130,29 +128,21 @@ async function postReport({ client, logger, team, day, report, now = new Date() 
   return true;
 }
 
-/** Fetches the names and avatars of the whole team and the writers, and builds the report message */
 async function buildReportFor({ client, team, day, standups, details }) {
   const profiles = await getProfiles(client, [...team.members, ...standups.map((s) => s.userId)]);
   return buildReport({ team, day, standups, profiles, details });
 }
 
-/** Updates the report message (someone wrote or edited late, or an admin asked) */
 async function refreshReport({ client, team, report }) {
   const standups = await standupsOfDay(team, report.day);
   const message = await buildReportFor({ client, team, day: report.day, standups, details: report.details });
   await client.chat.update({ channel: report.message.channel, ts: report.message.ts, ...message });
 }
 
-// --- 3) /ourpulse report <team>: posts today's report now, or updates it (teamManagerOnly runs first) ---
-
+// /ourpulse report <team>: posts today's report now, or refreshes it
 export const reportNow = async ({ args, client, respond, logger }) => {
-  const team = args[0] ? await findTeamByKey(args[0]) : null;
-  if (!team) {
-    const teams = await listTeams();
-    if (teams.length === 0) return respond(`No teams yet 🤷 Run ${cmd("npm run seed")}`);
-    const options = teams.map((t) => `• ${cmd(`/ourpulse report ${t.key}`)}`).join("\n");
-    return respond(`Add the team name after the command:\n${options}`);
-  }
+  const team = await teamFromArgs({ args, respond }, "report");
+  if (!team) return;
   if (!team.channelId) {
     return respond(`The *${escapeMrkdwn(team.name)}* team isn't linked to a channel yet. Type ${cmd(`/ourpulse link ${team.key}`)} in the channel first`);
   }
@@ -164,7 +154,7 @@ export const reportNow = async ({ args, client, respond, logger }) => {
     return respond(`🔄 Today's report was refreshed in <#${team.channelId}>`);
   }
 
-  // No report yet, or it failed earlier: post it now
+  // Not posted yet, or it failed earlier
   const report = existing ?? (await claimReport({ team, day }));
   if (!report) return respond("The scheduler is posting the report right now, check the channel in a moment");
 

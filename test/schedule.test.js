@@ -1,5 +1,4 @@
-// Tests for the schedule math (reminder.schedule.js) and the reminder messages (reminder.views.js):
-// no database, no Slack, and at any time we pick
+// Reminder timing and messages: plain functions, no database or Slack
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -78,7 +77,7 @@ test("followUpAfterMinutes 0 means no second reminder", () => {
   assert.equal(kindAt("11:30", { first: cairo(MONDAY, "10:00") }, noFollowUp), null);
 });
 
-test("a team saved before step 3 (no schedule) gets the defaults", () => {
+test("a team without a schedule gets the defaults", () => {
   const old = { name: "Old", timezone: "Africa/Cairo" };
   assert.deepEqual(scheduleOf(old), { ...DEFAULT_SCHEDULE });
   assert.equal(kindAt("10:00", {}, old), "first");

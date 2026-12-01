@@ -4,7 +4,7 @@ import { showTeams, linkTeamChannel } from "./team.controller.js";
 
 const router = Router();
 
-router.command("teams", showTeams); //                 /ourpulse teams
-router.command("link", teamManagerOnly, linkTeamChannel); // /ourpulse link <team>  (admins and the lead)
+router.command("teams", showTeams);
+router.command("link", teamManagerOnly, linkTeamChannel);
 
 export default router;

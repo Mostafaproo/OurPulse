@@ -1,5 +1,4 @@
-// The report end to end on a real MongoDB (a temporary database, dropped at the end), a fake Slack and a fake clock.
-// Needs MongoDB running on 127.0.0.1:27017
+// The report end to end: a temporary local MongoDB database, a fake Slack and a fake clock
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";

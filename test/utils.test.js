@@ -1,4 +1,4 @@
-// Tests for Utils: dates in the team's timezone, and Slack text
+// Dates in the team's timezone, and Slack text
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dayIn, dayLabel, isValidTimeZone, localTime } from "../src/Utils/day.js";

@@ -1,5 +1,4 @@
-// The picture on top of the Home tab (HOME_BANNER_URL): the block itself, and what happens if Slack rejects it.
-// Needs MongoDB running on 127.0.0.1:27017
+// Home tab pictures: the blocks, and what happens when Slack rejects them (needs local MongoDB)
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";

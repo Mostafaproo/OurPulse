@@ -5,10 +5,7 @@ import { remindNow, onOpenStandupClick } from "./reminder.controller.js";
 
 const router = Router();
 
-// Commands
-router.command("remind", teamManagerOnly, remindNow); // /ourpulse remind <team>  (admins and the lead)
-
-// Buttons
-router.action(OPEN_STANDUP_ACTION, onOpenStandupClick); // "✍️ Write standup" in the reminder message
+router.command("remind", teamManagerOnly, remindNow);
+router.action(OPEN_STANDUP_ACTION, onOpenStandupClick);
 
 export default router;

@@ -1,4 +1,3 @@
-// /ourpulse help and /ourpulse whoami
 import { cmd } from "../../Utils/slackText.js";
 
 const HELP_TEXT = [

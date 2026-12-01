@@ -1,8 +1,6 @@
-// What the private reminder messages look like (Block Kit)
 import { plain, mrkdwn, escapeMrkdwn } from "../../Utils/slackText.js";
 import { dayLabel } from "../../Utils/day.js";
 
-// The button's action_id: router.action(OPEN_STANDUP_ACTION) handles it
 export const OPEN_STANDUP_ACTION = "ourpulse_open_standup";
 
 const INTROS = {
@@ -11,11 +9,10 @@ const INTROS = {
   manual: (team) => `🔔 A reminder about today's *${team}* standup`,
 };
 
-/** The reminder message: a short line + the date + a button that opens the form */
 export function buildReminderMessage({ team, day, kind }) {
   const intro = INTROS[kind](escapeMrkdwn(team.name));
   return {
-    text: intro.replaceAll("*", ""), // for the notification (without the bold asterisks)
+    text: intro.replaceAll("*", ""), // notifications show plain text
     blocks: [
       { type: "section", text: mrkdwn(intro) },
       { type: "context", elements: [mrkdwn(dayLabel(day))] },
@@ -25,7 +22,7 @@ export function buildReminderMessage({ team, day, kind }) {
           {
             type: "button",
             action_id: OPEN_STANDUP_ACTION,
-            value: String(team._id), // comes back to us on click: that's how we know which team
+            value: String(team._id), // sent back on click, so we know the team
             style: "primary",
             text: plain("✍️ Write standup"),
           },
@@ -35,7 +32,7 @@ export function buildReminderMessage({ team, day, kind }) {
   };
 }
 
-/** The same message after they wrote the standup: no button. note = an extra line (like "posted with the 12:00 report") */
+// The same message once they've written, without the button. note = an extra line
 export function buildReminderAnsweredMessage({ team, day, note }) {
   const text = `✅ You posted today's *${escapeMrkdwn(team.name)}* standup. Thanks!${note ? `\n${note}` : ""}`;
   return {

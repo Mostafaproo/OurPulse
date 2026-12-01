@@ -1,4 +1,3 @@
-// Entry point (like index.js in Sara7a): creates the app, sets it up with bootstrap, and starts it
 import { App } from "@slack/bolt";
 import { env } from "./src/config/env.js";
 import bootstrap from "./src/app.controller.js";
@@ -8,19 +7,16 @@ import { runReminderTick } from "./src/Modules/Reminders/reminder.controller.js"
 import { runReportTick } from "./src/Modules/Reports/report.controller.js";
 
 const app = new App({
-  token: env.slackBotToken, //    xoxb-: for calling the Web API
-  appToken: env.slackAppToken, // xapp-: for opening the Socket Mode connection
-  socketMode: true,
+  token: env.slackBotToken,
+  appToken: env.slackAppToken,
+  socketMode: true, // the bot connects out to Slack, so the server needs no public URL or open port
   logLevel: env.logLevel,
 });
 
-await bootstrap(app, { homeBanners: env.homeBanners }); // database + routes + error handler + Home tab pictures
-
-await app.start(); // like app.listen in Sara7a (but no port: Socket Mode)
+await bootstrap(app, { homeBanners: env.homeBanners });
+await app.start();
 console.log("⚡ OurPulse is running (Socket Mode)");
 
-// The scheduler starts after Slack: it needs both (the database to know who, and Slack to send).
-// Every minute: reminders first, then the report
 const scheduler = startScheduler({
   client: app.client,
   logger: app.logger,
@@ -28,11 +24,12 @@ const scheduler = startScheduler({
 });
 console.log("⏰ Scheduler started: reminders + daily report (checks every minute)");
 
+// Stop taking new work first, then close the database
 async function shutdown(signal) {
   console.log(`${signal} received, stopping the scheduler, Slack and MongoDB...`);
-  await scheduler.stop(); //  1) no new reminders or reports
-  await app.stop(); //        2) no new commands
-  await disconnectDB(); //    3) then the database
+  await scheduler.stop();
+  await app.stop();
+  await disconnectDB();
   process.exit(0);
 }
 

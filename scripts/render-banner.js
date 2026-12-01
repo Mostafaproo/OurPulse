@@ -1,5 +1,5 @@
-// Draws the Home tab pictures from slack/banner.html with headless Edge (or Chrome): npm run banner
-// banner.png = all 3 cards in one picture; card-1.png … card-3.png = one card each (for the carousel)
+// npm run banner: draws the Home tab pictures from slack/banner.html with headless Edge or Chrome.
+// banner.png has all 3 cards; card-1.png to card-3.png have one card each (for the carousel)
 import { spawnSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -20,7 +20,7 @@ if (!browser) {
 
 const dir = path.resolve("slack");
 const page = pathToFileURL(path.join(dir, "banner.html")).href;
-// size = the page in CSS pixels; scale 2 = a sharper picture (1200x900 for a card)
+// scale 2 makes a sharper picture (a 600x450 card becomes 1200x900)
 const PICTURES = [
   { file: "banner.png", query: "", size: "1600,460", scale: 1 },
   { file: "card-1.png", query: "?card=1", size: "600,450", scale: 2 },
@@ -30,7 +30,7 @@ const PICTURES = [
 
 for (const { file, query, size, scale } of PICTURES) {
   const out = path.join(dir, file);
-  rmSync(out, { force: true }); // so an old picture can't pass for a new one
+  rmSync(out, { force: true }); // so an old picture can't pass as the new one
   spawnSync(browser, [
     "--headless=new",
     "--hide-scrollbars",

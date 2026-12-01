@@ -1,6 +1,8 @@
-// "Today" and the time in the team's timezone, not the server's and not UTC
+// "Today" is the team's day, in its timezone, not the server's
 
-/** The day in a timezone, as "2026-11-16" (en-CA formats it year-month-day) */
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+// "2026-11-16" (en-CA writes dates as year-month-day)
 export function dayIn(timeZone, date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -10,23 +12,17 @@ export function dayIn(timeZone, date = new Date()) {
   }).format(date);
 }
 
-/** "Monday, November 16" from "2026-11-16" */
+// "2026-11-16" → "Monday, November 16"
 export function dayLabel(day) {
-  // Noon UTC: this way the date can never slip to the day before or after
   return new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: "UTC",
-  }).format(new Date(`${day}T12:00:00Z`));
+  }).format(new Date(`${day}T12:00:00Z`)); // noon UTC can't slip into the day before or after
 }
 
-const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** Full day names. Same order as Date.getDay(): 0 = Sunday */
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-/** Weekday (0 = Sunday) and minutes since midnight in a timezone, e.g. Monday 10:30 in Cairo → { weekday: 1, minutes: 630 } */
+// Monday 10:30 in Cairo → { weekday: 1, minutes: 630 }
 export function localTime(timeZone, date = new Date()) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
@@ -34,18 +30,17 @@ export function localTime(timeZone, date = new Date()) {
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
-      hourCycle: "h23", // midnight = "00" (without it you may get "24")
+      hourCycle: "h23", // midnight is "00", not "24"
     })
       .formatToParts(date)
       .map((part) => [part.type, part.value]),
   );
   return {
-    weekday: WEEKDAYS_EN.indexOf(parts.weekday),
+    weekday: WEEKDAY_NAMES.findIndex((name) => name.startsWith(parts.weekday)),
     minutes: Number(parts.hour) * 60 + Number(parts.minute),
   };
 }
 
-/** Is this a real timezone name? ("Africa/Cairo" yes, "Cairo" no) */
 export function isValidTimeZone(timeZone) {
   try {
     new Intl.DateTimeFormat("en", { timeZone });
