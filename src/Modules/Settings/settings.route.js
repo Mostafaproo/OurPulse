@@ -8,6 +8,7 @@ import {
   openTeamSettings,
   openTeamQuestions,
   openTeamMembers,
+  onQuestionFlagsChange,
   onDeleteTeam,
   onTeamSettingsSubmit,
   onQuestionsSubmit,
@@ -26,6 +27,7 @@ router.action(ACTIONS.settings, openTeamSettings);
 router.action(ACTIONS.questions, openTeamQuestions);
 router.action(ACTIONS.members, openTeamMembers);
 router.action(ACTIONS.remove, onDeleteTeam);
+router.action(ACTIONS.questionFlags, onQuestionFlagsChange);
 
 router.view(VIEWS.settings, onTeamSettingsSubmit);
 router.view(VIEWS.questions, onQuestionsSubmit);

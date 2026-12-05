@@ -3,7 +3,7 @@ import { scheduleOf, describeSchedule } from "../Reminders/reminder.schedule.js"
 import { reportOf, describeReport } from "../Reports/report.schedule.js";
 import { cmd, escapeMrkdwn, slackErrorCode } from "../../Utils/slackText.js";
 
-export const NO_TEAMS = `No teams yet 🤷 An admin needs to run ${cmd("npm run seed")} first`;
+export const NO_TEAMS = "No teams yet 🤷 A workspace admin can add one with *➕ New team* on the OurPulse *Home* tab";
 
 const mentions = (userIds) => userIds.map((id) => `<@${id}>`).join(" ");
 

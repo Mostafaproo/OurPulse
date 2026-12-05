@@ -11,6 +11,7 @@ export const ACTIONS = Object.freeze({
   questions: "ourpulse_team_questions",
   members: "ourpulse_team_members",
   remove: "ourpulse_team_delete",
+  questionFlags: "ourpulse_question_flags",
 });
 
 export const VIEWS = Object.freeze({
@@ -35,7 +36,6 @@ const STYLE_LABELS = {
 const option = (text, value) => ({ text: plain(text), value: String(value) });
 const button = (actionId, text, extra = {}) => ({ type: "button", action_id: actionId, text: plain(text), ...extra });
 
-// Every field uses action_id "value", so a field is found by its block_id alone
 const input = (blockId, label, element, extra = {}) => ({
   type: "input",
   block_id: blockId,
@@ -44,7 +44,8 @@ const input = (blockId, label, element, extra = {}) => ({
   ...extra,
 });
 
-const valueOf = (view, blockId) => view.state.values[blockId]?.value ?? {};
+// Each block holds one field, so a field is found by its block_id alone
+const valueOf = (view, blockId) => Object.values(view.state.values[blockId] ?? {})[0] ?? {};
 
 // A time is two dropdowns, hour and minute: Slack's timepicker lists whole hours only
 const twoDigits = (n) => String(n).padStart(2, "0");
@@ -314,8 +315,10 @@ const QUESTION_FLAGS = [
   option("Optional (can be left empty)", "optional"),
   option("Important (shown with ⚠️ in the report)", "highlight"),
 ];
+const REMOVE_FLAG = option("🗑️ Remove this question", "remove");
 
-// A row per question, plus 2 empty rows for new ones (10 at most)
+// Each question, then its options, then a divider. There are 2 empty rows for new questions (10 at most).
+// The options sit in an actions block, so they don't need a second title like an input block would
 export function buildQuestionsModal(team) {
   const slots = [...team.questions];
   const total = Math.min(MAX_QUESTIONS, team.questions.length + 2);
@@ -324,29 +327,35 @@ export function buildQuestionsModal(team) {
   const blocks = [
     {
       type: "context",
-      elements: [mrkdwn(`*${escapeMrkdwn(team.name)}* · Empty a question to remove it. Standups already written keep their old wording.`)],
+      elements: [mrkdwn(`*${escapeMrkdwn(team.name)}* · Standups already written keep their old wording.`)],
     },
   ];
   slots.forEach((question, i) => {
-    const flags = QUESTION_FLAGS.filter((flag) => question?.[flag.value]);
+    const ticked = QUESTION_FLAGS.filter((flag) => question?.[flag.value]);
     blocks.push(
+      { type: "divider" },
       input(
         `q${i}`,
-        `Question ${i + 1}`,
+        question ? `Question ${i + 1}` : "New question",
         {
           type: "plain_text_input",
           max_length: 150,
-          placeholder: plain(question ? "Leave empty to remove this question" : "e.g. What did you test yesterday?"),
-          ...(question && { initial_value: question.label }),
+          ...(question ? { initial_value: question.label } : { placeholder: plain("e.g. What did you test yesterday?") }),
         },
-        { optional: true },
+        { optional: !question }, // an empty new row is simply skipped
       ),
-      input(
-        `q${i}_flags`,
-        `Question ${i + 1} options`,
-        { type: "checkboxes", options: QUESTION_FLAGS, ...(flags.length > 0 && { initial_options: flags }) },
-        { optional: true },
-      ),
+      {
+        type: "actions",
+        block_id: `q${i}_flags`,
+        elements: [
+          {
+            type: "checkboxes",
+            action_id: ACTIONS.questionFlags,
+            options: question ? [...QUESTION_FLAGS, REMOVE_FLAG] : QUESTION_FLAGS,
+            ...(ticked.length > 0 && { initial_options: ticked }),
+          },
+        ],
+      },
     );
   });
 
@@ -362,7 +371,7 @@ export function buildQuestionsModal(team) {
   };
 }
 
-// An emptied row deletes its question. New questions get a fresh key, so old answers never attach to them
+// Ticking Remove deletes a question. New questions get a fresh key, so old answers never attach to them
 export function readQuestions(view, team) {
   const { keys } = JSON.parse(view.private_metadata);
   const existing = new Map(team.questions.map((q) => [q.key, q]));
@@ -371,8 +380,8 @@ export function readQuestions(view, team) {
   const questions = [];
   keys.forEach((key, i) => {
     const label = (valueOf(view, `q${i}`).value ?? "").trim();
-    if (!label) return;
     const flags = new Set((valueOf(view, `q${i}_flags`).selected_options ?? []).map((o) => o.value));
+    if (!label || flags.has("remove")) return;
     const old = key ? existing.get(key) : null;
     questions.push({
       key: old ? key : `q_${stamp}_${i}`,
@@ -431,10 +440,10 @@ export function buildMembersModal(team, { canEditLeads }) {
 
 // leads is undefined when the form had no leads field
 export function readMembers(view) {
-  const leadsBlock = view.state.values.leads;
+  const hasLeads = "leads" in view.state.values;
   return {
     members: valueOf(view, "members").selected_users ?? [],
-    leads: leadsBlock ? (leadsBlock.value?.selected_users ?? []) : undefined,
+    leads: hasLeads ? (valueOf(view, "leads").selected_users ?? []) : undefined,
   };
 }
 

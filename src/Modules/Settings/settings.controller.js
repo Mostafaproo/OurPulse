@@ -125,6 +125,9 @@ export const openTeamMembers = openForTeam(async (team, { client, userId }) =>
   buildMembersModal(team, { canEditLeads: await isWorkspaceAdmin(client, userId) }),
 );
 
+// Slack sends every tick of a question's options right away. We read them on Save, so just ack
+export const onQuestionFlagsChange = async ({ ack }) => ack();
+
 export const onJoinClick = async ({ ack, body, client }) => {
   await ack();
   const teams = await listTeams();

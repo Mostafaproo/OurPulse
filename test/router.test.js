@@ -72,6 +72,7 @@ test("the real routers mount without conflicts: one /ourpulse command, 6 forms, 
   assert.deepEqual(Object.keys(app.actions).sort(), [
     "ourpulse_home_join",
     "ourpulse_open_standup",
+    "ourpulse_question_flags",
     "ourpulse_team_create",
     "ourpulse_team_delete",
     "ourpulse_team_members",

@@ -242,7 +242,8 @@ test("questions: edit, remove and add are saved, and old keys are kept", async (
   const frontend = await findTeamByKey("frontend");
   const view = withValues(buildQuestionsModal(frontend), {
     q0: { value: "What did you finish yesterday?" },
-    q1: { value: "" },
+    q1: { value: "What will you do today?" },
+    q1_flags: { selected_options: [{ value: "remove" }] },
     q2: { value: "Is anything blocking you?" },
     q2_flags: { selected_options: [{ value: "optional" }, { value: "highlight" }] },
     q3: { value: "Any bugs found?" },

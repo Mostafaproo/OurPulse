@@ -203,9 +203,17 @@ test("questions modal: one row per question plus two empty rows, with flags pre-
   const view = buildQuestionsModal(team);
   const { keys } = JSON.parse(view.private_metadata);
   assert.deepEqual(keys, ["yesterday", "today", "blockers", null, null]);
-  const flags = view.blocks.find((b) => b.block_id === "q2_flags").element.initial_options.map((o) => o.value);
-  assert.deepEqual(flags, ["optional", "highlight"]); // blockers: optional and highlighted
-  assert.equal(view.blocks.find((b) => b.block_id === "q0").element.initial_value, "What did you do yesterday?");
+
+  const block = (id) => view.blocks.find((b) => b.block_id === id);
+  const checkboxes = (id) => block(id).elements[0];
+  assert.deepEqual(checkboxes("q2_flags").initial_options.map((o) => o.value), ["optional", "highlight"]);
+  assert.equal(block("q0").element.initial_value, "What did you do yesterday?");
+  assert.equal(block("q0").optional, false); // existing questions are removed with the Remove tick, not by emptying them
+  assert.equal(block("q3").label.text, "New question");
+  assert.equal(block("q3").optional, true);
+  assert.equal(checkboxes("q0_flags").options.at(-1).value, "remove");
+  assert.equal(checkboxes("q3_flags").options.some((o) => o.value === "remove"), false);
+  assert.equal(view.blocks.filter((b) => b.type === "divider").length, 5); // one before each row
 });
 
 test("questions modal never offers more than 10 rows", () => {
@@ -214,13 +222,13 @@ test("questions modal never offers more than 10 rows", () => {
   assert.equal(keys.length, 10);
 });
 
-test("reading questions: edit keeps the key, empty removes, new rows get a new unique key", () => {
+test("reading questions: edit keeps the key, Remove deletes, new rows get a new unique key", () => {
   const view = submitted(
     {
       q0: { value: "What did you finish yesterday?" },
       q0_flags: { selected_options: [] },
-      q1: { value: "" }, //                                   ← deleted
-      q1_flags: { selected_options: [] },
+      q1: { value: "What will you do today?" }, //            ← removed
+      q1_flags: { selected_options: [{ value: "remove" }] },
       q2: { value: "Is anything blocking you?" },
       q2_flags: { selected_options: [{ value: "optional" }, { value: "highlight" }] },
       q3: { value: "Any bugs found?" }, //                   ← new
@@ -241,8 +249,16 @@ test("reading questions: edit keeps the key, empty removes, new rows get a new u
 });
 
 test("reading questions: removing them all is not allowed", () => {
+  const remove = { selected_options: [{ value: "remove" }] };
   const view = submitted(
-    { q0: { value: "" }, q1: { value: " " }, q2: { value: "" } },
+    {
+      q0: { value: "What did you do yesterday?" },
+      q0_flags: remove,
+      q1: { value: "What will you do today?" },
+      q1_flags: remove,
+      q2: { value: "Is anything blocking you?" },
+      q2_flags: remove,
+    },
     JSON.stringify({ teamId: team._id, keys: ["yesterday", "today", "blockers"] }),
   );
   assert.deepEqual(readQuestions(view, team).errors, { q0: "Keep at least one question" });
