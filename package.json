@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@slack/bolt": "^5.1.0",
-    "mongoose": "^9.12.1",
+    "mongoose": "^9.13.2",
     "node-cron": "^4.6.0"
   }
 }
